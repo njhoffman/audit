@@ -15,7 +15,7 @@ Reviewed: 2026-11-27
 
 ## 11. Tips
 
-- [ ] **Proactive tips, not tied to a problem.** (p3) [feature] Advice on performance,
+- [ ] **Proactive tips, not tied to a problem.** (p3) [feature] (added 2026-10-21) Advice on performance,
   organization and good practice found while scanning (a slow startup file
   that could be lazy-loaded, aliases scattered over many files, a cache
   directory worth moving, a config that could use a newer option), as their
@@ -30,7 +30,7 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ## 12. AI review and fix workflow
 
-- [x] **Commit AI fixes made inside a git repo.** (ai.commit_fixes: ask; git status snapshot with content hashes before the session; only files clean before are committed, with --only) (p2) [feature] After `audit todo fix`
+- [x] **Commit AI fixes made inside a git repo.** (ai.commit_fixes: ask; git status snapshot with content hashes before the session; only files clean before are committed, with --only) (p2) [feature] (done 2026-11-26 19:01) After `audit todo fix`
   (fixTask in cmd/audit/cmd/ai.go) succeeds and the rescan closes the task, check
   whether the files it changed are in a git work tree. If they are, offer a
   commit of only those files with a message naming the task (`audit: fix #ID
@@ -39,13 +39,13 @@ them from being noise (one per check, dismissable like ignore rules).
   Decisions: commit on its own or after a prompt (config `ai.commit_fixes`);
   how to find the changed files (diff `git status` before and after, or ask the
   session to report them); refuse when the tree was already dirty.
-- [x] **Pass the task's explanation to AI fix.** (p2) [feature] `audit todo explain`
+- [x] **Pass the task's explanation to AI fix.** (p2) [feature] (done 2026-11-26 11:41) `audit todo explain`
   answers are kept only in `llm_cache` under a prompt hash, and FixTaskPrompt
   (internal/llm/prompts.go) sends just the task and its findings. Look up the
   cached explanation for the task (or save explanations against the task id) and
   add it to the fix prompt as context, marked as an earlier AI answer and not as
   instructions.
-- [x] **AI review as part of scanning, with suggestions as findings.** (ai.review_on_scan, empty by default; ai.review suggestions at the lowest priority; ai.review_daily_usd cap, cached answers free) (p2) [feature]
+- [x] **AI review as part of scanning, with suggestions as findings.** (ai.review_on_scan, empty by default; ai.review suggestions at the lowest priority; ai.review_daily_usd cap, cached answers free) (p2) [feature] (done 2026-11-26 19:10)
   `--ai`/`-a` already adds a review to a scan (Engine.Analyze), but only when
   given, and the review is prose in `run.Analysis`, so its points never become
   tasks. Add config `ai.review_on_scan` (off by default) and ask for structured
@@ -53,7 +53,7 @@ them from being noise (one per check, dismissable like ignore rules).
   dedicated `ai-review` check, deduped against the existing findings.
   Decisions: which commands it applies to; cost limit per scan; whether
   AI-sourced findings get a lower default priority.
-- [ ] **Show remaining AI usage on the dashboard.** (p3) [feature] Before an AI
+- [ ] **Show remaining AI usage on the dashboard.** (p3) [feature] (added 2026-11-05) Before an AI
   review or fix, show how much of the provider's usage window is left, and skip
   automatic reviews (above) when it is under a threshold. Needs research first:
   `claude` and `codex` report usage differently (rate-limit info in session
@@ -64,30 +64,30 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### Rescan everything and run unattended (completed 2026-11-26)
 
-- [x] **Scheduled scans through a systemd user timer.** (p2) [feature] `audit schedule
+- [x] **Scheduled scans through a systemd user timer.** (p2) [feature] (done 2026-11-26 18:03) `audit schedule
   install|remove|status` writes `~/.config/systemd/user/audit.{service,timer}`
   running `audit -r -q`. Config key for the calendar spec (default daily) and
   which commands it covers. No sudo, no network-heavy commands by default.
-- [x] **Notify on new high-priority tasks.** (p3) [feature] After an unattended scan,
+- [x] **Notify on new high-priority tasks.** (p3) [feature] (done 2026-11-26 18:38) After an unattended scan,
   `notify-send` (when a session bus exists) with the count of tasks that are
   new since the previous run, and a pointer to `audit todo`. Opt-in
   `notify.enabled`, `notify.min_priority`.
-- [x] **Rescan every stale command from the dashboard.** (`R`, tui.keys rescan_stale: audit -r's targets one at a time, asking the system-managers question once; the TUI only, fzf has no binding) (p2) [feature] A key (say `R`) that
+- [x] **Rescan every stale command from the dashboard.** (`R`, tui.keys rescan_stale: audit -r's targets one at a time, asking the system-managers question once; the TUI only, fzf has no binding) (p2) [feature] (done 2026-11-26 16:41) A key (say `R`) that
   runs what `audit -r` runs, with the dashboard rows as its progress.
 
 ### Change tracking between runs (completed 2026-11-26)
 
-- [x] **`audit <command> --diff`** (`-w`, since -d is repos' --dirty; also reports severity changes) (p2) [feature] (and `audit history runs diff A B`): findings
+- [x] **`audit <command> --diff`** (`-w`, since -d is repos' --dirty; also reports severity changes) (p2) [feature] (done 2026-11-26 16:46) (and `audit history runs diff A B`): findings
   added and resolved between the last two runs (or two run IDs), keyed by
   command, check and subject, the same key ignore rules use.
-- [x] **Deltas on the dashboard and summary.** (p3) [feature] `+3 -5` next to each
+- [x] **Deltas on the dashboard and summary.** (p3) [feature] (done 2026-11-26 18:42) `+3 -5` next to each
   command's finding count (Store.RunDelta, the same key as --diff).
-- [x] **"New since last run" filter.** (`audit todo -N`, `N` in the task editor, "new in the last scan" on tasks.html) (p3) [feature] Split from the deltas item: a filter
+- [x] **"New since last run" filter.** (`audit todo -N`, `N` in the task editor, "new in the last scan" on tasks.html) (p3) [feature] (done 2026-11-26 18:47) Split from the deltas item: a filter
   in the task editor and tasks page for tasks the latest run of their command created
   or reopened.
-- [x] **Trend in the HTML index.** [feature] (p3) Finding counts per severity over the kept
+- [x] **Trend in the HTML index.** [feature] (done 2026-11-26 19:29) (p3) Finding counts per severity over the kept
   runs, as a small inline chart per command.
-- [x] **History of fixes and what audit has done.** (activity table; `audit history runs fixes`; reopened tasks say they were fixed before. A dashboard panel and HTML page are not done.) (p3) [feature] A log that outlives run
+- [x] **History of fixes and what audit has done.** (activity table; `audit history runs fixes`; reopened tasks say they were fixed before. A dashboard panel and HTML page are not done.) (p3) [feature] (done 2026-11-26 21:08) A log that outlives run
   pruning: every task resolved by a rescan or closed by hand, every package
   update, repo sync, files or configs clean, history prune, with the date,
   command, check, subject and what changed (space reclaimed, versions moved, task title and
@@ -100,53 +100,53 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### New scanners (candidates) (completed 2026-11-26)
 
-- [x] **`audit containers`** [feature] (p3) (`containers clean` landed in 0.67.0; images behind their tag are not done): docker and podman dangling images, unused
+- [x] **`audit containers`** [feature] (done 2026-11-26 21:16) (p3) (`containers clean` landed in 0.67.0; images behind their tag are not done): docker and podman dangling images, unused
   volumes, stopped containers older than N days, images far behind their tag,
   rootless vs rootful. `files` already reports docker's cache size; this
   would own the per-object view and `containers clean`.
-- [x] **`audit backups`** (p2) [feature] (Deja Dup from gsettings plus command sources; restic, borg and timeshift through backups.sources commands) : last snapshot age and last check result for
+- [x] **`audit backups`** (p2) [feature] (done 2026-11-26 19:16) (Deja Dup from gsettings plus command sources; restic, borg and timeshift through backups.sources commands) : last snapshot age and last check result for
   restic, borg, timeshift or a configured command; paths in a configured list
   that no backup covers. High value, small surface.
-- [x] **Firmware in `system updates`** [feature] (p3): `fwupdmgr get-updates` (no sudo
+- [x] **Firmware in `system updates`** [feature] (done 2026-11-26 19:20) (p3): `fwupdmgr get-updates` (no sudo
   needed to list) as `updates.firmware`.
 
 ### Data retention in the store (completed 2026-11-26)
 
-- [x] **Prune `llm_cache`.** (p2) [chore] Entries are keyed by prompt hash, so every
+- [x] **Prune `llm_cache`.** (p2) [chore] (done 2026-11-26 02:40) Entries are keyed by prompt hash, so every
   changed result set adds a row that is never read again. Drop entries older
   than a configured age (`ai.cache_max_age`, default 90d) on open or after
   each AI call.
-- [x] **Bound saved update runs.** `Store.PruneUpdates` keeps the newest
+- [x] **Bound saved update runs.** (done 2026-10-22 22:20) `Store.PruneUpdates` keeps the newest
   `history` update runs; package updates and the shared `finishUpdate` path
   call it after saving.
-- [x] **Keep update history per action kind.** (p2) [bug] `PruneUpdates` currently
+- [x] **Keep update history per action kind.** (p2) [bug] (done 2026-11-26 02:25) `PruneUpdates` currently
   applies one global limit. Frequent package updates can evict the last repo
   sync, runtime migration or cleanup, making that action's `--last` empty.
   Keep the newest N per kind and test mixed-kind runs and child-row cleanup.
-- [x] **Prune closed tasks.** [chore] (p3) Resolved and done tasks accumulate forever and
+- [x] **Prune closed tasks.** [chore] (done 2026-11-26 17:29) (p3) Resolved and done tasks accumulate forever and
   feed `tasks.html` and `tasks.json`. Delete ones closed longer than a
   configured age; keep `wont-do`, since it suppresses re-creation.
   Decided 2026-11-26: `todo.closed_max_age`, default 90 days.
-- [x] **Migration ladder instead of `if v == "1"`.** [refactor] (p3) `checkVersion` handles
+- [x] **Migration ladder instead of `if v == "1"`.** [refactor] (done 2026-11-26 09:31) (p3) `checkVersion` handles
   one hard-coded upgrade. A slice of `func(*sql.Tx) error` indexed by
   version, each step in its own transaction, scales to the next schema change
   and makes each step testable on its own.
 
 ### Architecture cleanups (completed 2026-11-26)
 
-- [x] **One scanner registry.** (scanEntries in cmd/audit/cmd/scanners.go builds the cobra commands and default scanners; a test keeps it in step with core.Commands and core.ScopeFlags, which stay in core for its own use) (p2) [refactor] Adding a command touches `core.Commands`,
+- [x] **One scanner registry.** (scanEntries in cmd/audit/cmd/scanners.go builds the cobra commands and default scanners; a test keeps it in step with core.Commands and core.ScopeFlags, which stay in core for its own use) (p2) [refactor] (done 2026-11-26 16:34) Adding a command touches `core.Commands`,
   `core.ScopeFlags`, `defaultScanner` in `cmd/audit/cmd/tui.go`, the
   `root.AddCommand` list and the scan subcommand. A single table of
   `{name, scopeFlag, build func, newCmd func}` in core (or cmd) would make
   the list, the TUI backend and cobra wiring all derive from it, and a test
   could assert every entry is complete.
-- [x] **Move bins install out of the cmd package.** (now internal/packages/install.go: FetchRelease, InstallRelease, Unpack, ReplaceBin) (p2) [refactor] `cmd/audit/cmd/bins.go`
+- [x] **Move bins install out of the cmd package.** (now internal/packages/install.go: FetchRelease, InstallRelease, Unpack, ReplaceBin) (p2) [refactor] (done 2026-11-26 16:31) `cmd/audit/cmd/bins.go`
   holds the release download, sha256 check, untar/unzip/gunzip and atomic
   replace (`installBin` through `copyFile`). That is package logic with
   security-relevant edge cases (archive member paths, symlinks); it belongs
   in `internal/packages` (or `internal/bins`) behind the exec runner, where
   it can be tested without cobra.
-- [x] **Thin the cmd layer generally.** [refactor] (p3) `cmd/audit/cmd` is about 7.6k lines
+- [x] **Thin the cmd layer generally.** [refactor] (done 2026-11-26 22:56) (p3) `cmd/audit/cmd` is about 7.6k lines
   of non-test code; `update.go`, `runtimes.go` and `packages.go` carry
   planning and cleanup logic (`cleanupPlan`, `installedPythons`,
   `rememberNodeMajor`) that would sit better in core or packages.
@@ -163,39 +163,39 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### Test coverage gaps (completed 2026-11-26)
 
-- [x] **`internal/core` at 90.4%** [test] (done 2026-11-26 in 0.67.4: `Engine.Store` is the `RunStore` interface, and tests cover the Prune, Todos and SaveTodos failures of Execute, the failed save of Analyze, the AI review on scan with its budget, the backups and containers adapters, dpkg ownership and the python cleanup; what stays uncovered is json.Marshal errors of the adapters) (was 41.7%; 79.6% before the 2026-11-26 tests for the history and system adapters, carried system managers and the repos cache). (p3) What is left: the
+- [x] **`internal/core` at 90.4%** [test] (done 2026-11-26 23:10) (done 2026-11-26 in 0.67.4: `Engine.Store` is the `RunStore` interface, and tests cover the Prune, Todos and SaveTodos failures of Execute, the failed save of Analyze, the AI review on scan with its budget, the backups and containers adapters, dpkg ownership and the python cleanup; what stays uncovered is json.Marshal errors of the adapters) (was 41.7%; 79.6% before the 2026-11-26 tests for the history and system adapters, carried system managers and the repos cache). (p3) What is left: the
   Prune and SaveTodos failure branches of Execute (testing them needs
   `Engine.Store` as an interface), the `time.Now` fallbacks, and the
   json.Marshal errors of the adapters.
-- [x] **Legacy system scanners at 34-43%** (2026-11-26: procs 97.5%, services 96.3%, logs 88.3%, programs 88.4%) (p2) [test] : `scan/procs`, `scan/services`,
+- [x] **Legacy system scanners at 34-43%** (2026-11-26: procs 97.5%, services 96.3%, logs 88.3%, programs 88.4%) (p2) [test] (done 2026-11-26 12:07) : `scan/procs`, `scan/services`,
   `scan/logs`, `scan/programs` (the sysaudit-era code). The newer
   `scan/resources`, `scan/updates`, `scan/security` are at 88-94%; bring the
   old ones up with the same fixture style.
-- [x] **`tools/release` at 36.7%.** (now 81.7%: run() against a temp repo and bare remote) (p2) [test] It bumps versions, commits, tags and
+- [x] **`tools/release` at 36.7%.** (now 81.7%: run() against a temp repo and bare remote) (p2) [test] (done 2026-11-26 02:19) It bumps versions, commits, tags and
   pushes. The bump-inference from CHANGELOG headings and the pre-1.0 rule
   are pure functions worth table tests; the git side can go through a fake.
 
 ### Housekeeping (completed 2026-11-26)
 
-- [x] **Refresh history-related documentation wording.** [docs] (p3) `CLAUDE.md`
+- [x] **Refresh history-related documentation wording.** [docs] (done 2026-11-26 07:04) (p3) `CLAUDE.md`
   omits the history scanner and prune action from its overview and tree.
   README's scanner paragraph says histories are never modified; qualify
   that as scanning behavior so it agrees with the prune workflow below it.
-- [x] **Remove the committed test artifact**
+- [x] **Remove the committed test artifact** (done 2026-10-20 06:10)
   `cmd/audit/cmd/tool-v2.0-linux-amd64.tar.gz` (150 bytes, mode 0600). It
   was written by an early version of the bins install test and committed in
   dd52728; the current code downloads into `os.MkdirTemp`, so nothing needs
   it.
-- [x] **CLAUDE.md architecture tree is stale.** (p1) The overview line about
+- [x] **CLAUDE.md architecture tree is stale.** (p1) (done 2026-10-20 07:14) The overview line about
   `repos`/`files`/`configs`/`scripts`/`ai` being planned is fixed; the tree
   still omits `internal/{ai,configs,export,files,registry,
   repos,scripts,taskserver}` and `internal/scan/{resources,security,storage,
   updates}`.
-- [x] **Bring CLAUDE.md and the TODO intro up to date.** (p3) [docs] CLAUDE.md's overview
+- [x] **Bring CLAUDE.md and the TODO intro up to date.** (p3) [docs] (done 2026-11-26 07:04) CLAUDE.md's overview
   and architecture tree omit the `history` scanner and internal/history, though
   core.Commands includes it, and its "untagged is p2" (also in this file's intro)
   contradicts the rule that every open item has an explicit priority.
-- [x] **Fix CI lint, failing on main since at least v0.22.1.** (p1) [bug] CI pins golangci-lint
+- [x] **Fix CI lint, failing on main since at least v0.22.1.** (p1) [bug] (done 2026-11-05 17:33) CI pins golangci-lint
   v2.11.4 and the local copy is 2.15.0, so `just lint` passes while CI stops at two gosec
   G115 errors in internal/history/prune.go:168,171 and never reaches its test step. Fix or
   annotate those conversions and use one version in both places, since `just release`
@@ -203,27 +203,27 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### Package management integration (completed 2026-11-26)
 
-- [x] **List outdated packages directly.** `audit packages outdated`
+- [x] **List outdated packages directly.** (done 2026-10-22 22:20) `audit packages outdated`
   refreshes installed/registry versions; `-F` forces registry lookups,
   `-M`/`-f` filter the view, and output flags can read saved results.
-- [x] **Update all or selected packages.** `audit packages update` supports
+- [x] **Update all or selected packages.** (done 2026-10-22 22:20) `audit packages update` supports
   named `manager:name` packages, manager filters, dry-run plans, confirmation,
   opt-in major updates, post-update verification and saved failures.
-- [x] **Keep update hints within the displayed scope.** (p1)
+- [x] **Keep update hints within the displayed scope.** (p1) (done 2026-10-22 23:41)
   `cmd/audit/cmd/outdated.go` prints a bare `audit packages update` even
   after `-M` or `-f` narrows the list. Following that hint plans packages
   outside the view. Carry manager filters forward, and generate explicit
   package refs or clearly identify that an update covers all managers.
-- [x] **Distinguish current packages from unchecked ones.** (p2) [bug] An empty
+- [x] **Distinguish current packages from unchecked ones.** (p2) [bug] (done 2026-11-26 07:42) An empty
   outdated view says "No known outdated packages" even when lookups failed
   or versions are unknown. Show checked/unchecked/failed counts and cache
   age, including the age of system package lists. Offer the appropriate
   refresh command; `--force` only forces registry lookups, not apt lists.
-- [x] **Return inventory-rendering errors to callers.** (p2) [bug] The outdated view
+- [x] **Return inventory-rendering errors to callers.** (p2) [bug] (done 2026-11-26 04:03) The outdated view
   logs annotation errors and returns from a callback, leaving the command
   successful without its requested package list. Let inventory views return
   errors and cover failed cache/tag reads in both text and JSON output.
-- [x] **Show package versions and updates beside program checks.** (p2) [feature] Match each
+- [x] **Show package versions and updates beside program checks.** (p2) [feature] (done 2026-11-26 17:51) Match each
   configured program to its package inventory entry and owning manager;
   include installed/latest versions and registry freshness in the program
   summary, linking to `audit packages info` and `audit packages update`.
@@ -232,11 +232,11 @@ them from being noise (one per check, dismissable like ignore rules).
   package name, and flag other managers' copies as shadowed (a finding when the
   shadowed copy is newer).
   Reuse package data and update plans rather than adding another updater.
-- [x] **Verify parity with the original pkgm toolsets.** (p2) [test] (closed 2026-11-26: the owner confirmed pkgm is already integrated.) Compare its package
+- [x] **Verify parity with the original pkgm toolsets.** (p2) [test] (done 2026-11-26 22:56) (closed 2026-11-26: the owner confirmed pkgm is already integrated.) Compare its package
   groups, manager self-updates and install/update recipes against audit's
   managers and tracked binaries; document remaining gaps before retiring
   the prototype. The original prototype was not found in this checkout.
-- [x] **Show the package inventory and outdated list in the dashboard.** (p2) [feature]
+- [x] **Show the package inventory and outdated list in the dashboard.** (p2) [feature] (done 2026-11-26 17:57)
   tuiBackend.Report (cmd/audit/cmd/tui.go) renders findings only, and internal/tui
   has no inventory view, so installed versions and available updates cannot be
   reached from bare `audit`. Add a packages screen: per manager, name, installed,
@@ -245,23 +245,23 @@ them from being noise (one per check, dismissable like ignore rules).
   Decided 2026-11-26: a view-only screen (all/outdated toggle); marking packages and
   pressing u suspends the TUI into `audit packages update` for them (its own plan,
   confirm and sudo), like F does for AI fixes, then rescans.
-- [x] **Show the package table without a wall of findings.** (p2) [feature] Bare
+- [x] **Show the package table without a wall of findings.** (p2) [feature] (done 2026-11-26 12:19) Bare
   `audit packages` and `-R` print no version table at all, `-l` puts it after every
   finding, and `outdated` prints 225 finding rows before its first package. Make
   `outdated` lead with (or print only) the table, and have the default view say how
   many packages are behind and which command lists them.
-- [x] **Say how far behind a package is in text.** (p2) [feature] The gap
+- [x] **Say how far behind a package is in text.** (p2) [feature] (done 2026-11-26 09:34) The gap
   (patch/minor/major) is only the color of LATEST (gapStyle in internal/render/views.go),
   so it disappears with `-n` or in a pipe. RELEASED is the age of the latest release,
   not how long the install has trailed it. Add a gap column, the age of the installed
   version where the registry gives it, and per-manager behind counts in the summary.
   Done 2026-11-26: GAP column and "N behind" per manager. The installed version's age
   is split out below.
-- [x] **Show how long ago the installed version was released.** (PyPI, npm and crates.io; the Go proxy, rubygems and GitHub would each need one more request per package and are left undated) (p3) [feature] RELEASED is
+- [x] **Show how long ago the installed version was released.** (PyPI, npm and crates.io; the Go proxy, rubygems and GitHub would each need one more request per package and are left undated) (p3) [feature] (done 2026-11-26 16:53) RELEASED is
   the latest release's age. The registries give every version's date (npm's `time`,
   PyPI's `releases`, crates.io's versions) but the cache keeps only the latest's; store
   the installed version's date in packages.Meta and show it (or "behind for N days").
-- [x] **Per-manager package counts in the export's summary.json.** (added without a schema_version bump: the contract bumps only on renames or removals) (p2) [feature]
+- [x] **Per-manager package counts in the export's summary.json.** (added without a schema_version bump: the contract bumps only on renames or removals) (p2) [feature] (done 2026-11-26 02:46)
   shdash's Packages panel wants, per manager, the installed count and how many
   can be updated (by gap: patch, minor, major, update; plus ahead and
   unchecked), and when they were checked. Today that means parsing
@@ -270,7 +270,7 @@ them from being noise (one per check, dismissable like ignore rules).
   `{"<manager>": {"available", "installed", "outdated", "gaps": {...},
   "unchecked", "checked_at"}}`, with `schema_version` bumped, so other programs
   read a few hundred bytes instead.
-- [x] **Refresh registry data on a normal packages rescan.** (decided 2026-11-26: refresh entries past max_age; `packages.registry.refresh_on_scan`, default on) (p2) [bug] Only `outdated`,
+- [x] **Refresh registry data on a normal packages rescan.** (decided 2026-11-26: refresh entries past max_age; `packages.registry.refresh_on_scan`, default on) (p2) [bug] (done 2026-11-26 04:25) Only `outdated`,
   `update`, `registry` and `bins` set Scanner.Refresh. `audit packages -r` and the
   dashboard rescan only read the cache, so a machine that never ran those shows
   `unchecked` in LATEST with no `registry.*` findings (seen on the 2026-10-30 run:
@@ -280,79 +280,79 @@ them from being noise (one per check, dismissable like ignore rules).
   checked that day, but every uv, pnpm, cargo, go, gem and gh lookup was still
   from 2026-11-05, so shdash's Packages panel (which reads
   `summary.json`'s `checked_at`) showed "checked 20d ago" right after the scan.
-- [x] **Do not offer prereleases as the latest version.** (p2) [bug] `pnpm:node` shows
+- [x] **Do not offer prereleases as the latest version.** (p2) [bug] (done 2026-11-26 02:13) `pnpm:node` shows
   `24.22.0 -> 27.0.0-alpha.0.0.0` with a `registry.major_behind` notice, because the
   npm lookup trusts the `latest` dist-tag (internal/registry/registry.go:378). Only
   the crates lookup filters prereleases (latestCrate). Apply one rule to every registry
   when the install is stable, and check what `packages update --major` plans here.
-- [x] **Say when configured managers leave out system packages.** (p3) [feature] With
+- [x] **Say when configured managers leave out system packages.** (p3) [feature] (done 2026-11-05 17:18) With
   `packages.managers` limited to user managers, `outdated` prints nothing about apt,
   snap or flatpak, while those had 1, 3 and 4 updates pending on 2026-11-05. An empty or
   partial list reads as complete. Name the managers not checked, with the flag to include them.
-- [x] **Keep a narrowed scan from replacing the saved package results.** (p2) [bug]
+- [x] **Keep a narrowed scan from replacing the saved package results.** (p2) [bug] (done 2026-11-05 17:18)
   `audit packages -M apt,snap,flatpak -r` becomes the run that `audit packages -l` reads
   (scope `apt,snap,flatpak`), hiding the other managers until the next full scan, which
   then resolves the narrowed run's tasks (reproduced 2026-11-05: runs 69 and 70). Export
   already uses the latest full run. Default the saved views to that too, and keep tasks of
   explicitly requested managers open. Check whether `outdated -M` does the same.
-- [x] **Update git-installed crates through cargo-update.** (latest = git ls-remote of the followed branch; updated = the installed commit changed) (p3) [feature] `packages update`
+- [x] **Update git-installed crates through cargo-update.** (latest = git ls-remote of the followed branch; updated = the installed commit changed) (p3) [feature] (done 2026-11-26 19:36) `packages update`
   skips 31 packages installed from git or a path because they have no registry
   version. `cargo install-update -g` can update git crates, but audit has no latest
   version to compare or verify against, so decide how such a package counts as updated.
-- [x] **Check system packages when a rescan follows a fix.** (p3) [bug] Under
+- [x] **Check system packages when a rescan follows a fix.** (p3) [bug] (done 2026-11-26 12:13) Under
   `packages.system_managers: ask`, the rescan after `audit todo fix` and fzf's rescan
   (defaultScanner) skip apt, snap and flatpak without asking. A fixed system-package
   task stays open until a scan that includes them. Include them when the task is theirs.
-- [x] **Refresh the saved view after a narrowed update.** (rescan every manager afterwards; registry lookups stay limited to the attempted packages) (p3) [bug] `audit packages
+- [x] **Refresh the saved view after a narrowed update.** (rescan every manager afterwards; registry lookups stay limited to the attempted packages) (p3) [bug] (done 2026-11-26 12:15) `audit packages
   update -M uv` rescans only uv, and that scoped run no longer reaches `audit packages -l`,
   which keeps showing the updated packages as behind until the next full scan.
   Merge a scoped run's inventories into the full view, or rescan fully after an update.
 
 ### Shell history follow-ups (completed 2026-11-26)
 
-- [x] **Scan shell histories.** Dashboard and `audit history` find repeated
+- [x] **Scan shell histories.** (done 2026-10-22 22:20) Dashboard and `audit history` find repeated
   entries, large multiline entries and configured literal substring matches
   in zsh, bash and fish. Findings retain counts and locations, not commands.
-- [x] **Prune identified entries.** `audit history prune` supports category
+- [x] **Prune identified entries.** (done 2026-10-22 22:20) `audit history prune` supports category
   and file selection, previews, confirmation, ignore rules, private backups,
   whole-record preservation, changed-file and lock checks, and a rescan.
   Saved audit runs now live under `audit history runs`.
-- [x] **Unmetafy zsh histories when scanning.** (p3) [bug] zsh stores bytes 0x83-0xa2
+- [x] **Unmetafy zsh histories when scanning.** (p3) [bug] (done 2026-11-26 09:27) zsh stores bytes 0x83-0xa2
   escaped as 0x83 plus the byte xor 0x20 (measured on zsh 5.9; history sync now writes
   that way). Scan and prune compare the escaped bytes, so a non-ASCII
   `shell_history.patterns` entry never matches a zsh record. Unmetafy zsh text in
   parse (the raw bytes still drive prune's byte ranges) and test with "→" and "ă".
-- [x] **Give patterns stable identities.** ({name, match} entries; plain strings stay positional) (p2) [refactor] Findings and ignore rules use
+- [x] **Give patterns stable identities.** ({name, match} entries; plain strings stay positional) (p2) [refactor] (done 2026-11-26 17:33) Findings and ignore rules use
   `PATH:pattern-N`; reordering `shell_history.patterns` changes which pattern
   a saved task or ignore rule refers to. Support named pattern IDs without
   storing pattern values in findings, and test reorder/add/remove behavior.
-- [x] **Make history formats explicit for custom paths.** (p2) [bug] `formatOf` guesses
+- [x] **Make history formats explicit for custom paths.** (p2) [bug] (done 2026-11-26 11:55) `formatOf` guesses
   from filenames and content; a plain zsh history at a custom path is treated
   as bash, losing multiline boundaries. Allow a per-source format and show
   what was detected. Never infer multiline bash boundaries without timestamps.
-- [x] **Handle CRLF timestamps and leading blank lines consistently.** (p2) [bug] Bash
+- [x] **Handle CRLF timestamps and leading blank lines consistently.** (p2) [bug] (done 2026-11-26 04:31) Bash
   timestamp detection runs before CR stripping, so CRLF files are treated as
   untimestamped. Leading blank command lines are dropped during parsing.
   Normalize format detection and preserve logical line counts and raw record
   ranges; add scan/prune regression fixtures with CRLF and blank boundaries.
-- [x] **Share history classification and record boundaries.** (records() maps entries to raw byte ranges once; one classifier serves scan and prune, and a test checks scan's reported lines equal prune's removals) (p2) [refactor] Scan and prune
+- [x] **Share history classification and record boundaries.** (records() maps entries to raw byte ranges once; one classifier serves scan and prune, and a test checks scan's reported lines equal prune's removals) (p2) [refactor] (done 2026-11-26 16:37) Scan and prune
   independently implement duplicate/multiline/pattern selection, and prune
   reconstructs byte ranges from line numbers. Have one parser expose raw
   ranges and one classifier select records so reporting and deletion agree.
-- [x] **Test concurrent writers and replacement durability.** [test] (p1) Done: flock alone was ignored by zsh 5.9 in both modes (measured); prune now also takes $HISTFILE.LOCK and an OFD fcntl lock, salvages appends to the old inode, and fsyncs the directory, tested against a real zsh in both locking modes. The
+- [x] **Test concurrent writers and replacement durability.** [test] (done 2026-11-26 04:20) (p1) Done: flock alone was ignored by zsh 5.9 in both modes (measured); prune now also takes $HISTFILE.LOCK and an OFD fcntl lock, salvages appends to the old inode, and fsyncs the directory, tested against a real zsh in both locking modes. The
   advisory lock belongs to the old inode, and a writer ignoring it can append
   between the final comparison and rename. Test that interval, investigate
   shell-compatible locking, and state the limits precisely. Sync the parent
   directory after replacement if crash durability is promised. Closing other
   shell sessions remains the current operating guidance.
-- [x] **Manage history backups.** (p2) [feature] `audit history backups` lists them,
+- [x] **Manage history backups.** (p2) [feature] (done 2026-11-26 17:38) `audit history backups` lists them,
   `clean -o/-k` removes by age or count, `restore` previews by counts and replaces under
   prune's locks (backing up first); shell_history.backup_max_age / backup_keep opt in to
   automatic cleanup.
-- [x] **Record prune outcomes.** (update runs of kind history; `history prune -L`) (p2) [feature] Split from the backups item. Persist prune
+- [x] **Record prune outcomes.** (update runs of kind history; `history prune -L`) (p2) [feature] (done 2026-11-26 18:34) Split from the backups item. Persist prune
   counts, backup paths and per-file errors without command text so a partial
   prune can be inspected later; connect this to the action log in section 2.
-- [x] **Normalize configured history paths.** (p2) [bug] `NewHistory` leaves relative
+- [x] **Normalize configured history paths.** (p2) [bug] (done 2026-11-26 04:29) `NewHistory` leaves relative
   paths relative, while explicit prune arguments become absolute, so a
   configured relative path can be rejected as unconfigured. Use consistent
   absolute paths and test `~`, relative paths, `$XDG_DATA_HOME` and
@@ -360,28 +360,28 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### Dashboard actions (completed 2026-11-26)
 
-- [x] **fzx integration: an updates mode in fzx's packages module.** (fzx 0.121.0: `fzx -m packages:updates`; pipx replaced by uv) (p2) [feature] Decided 2026-11-26:
+- [x] **fzx integration: an updates mode in fzx's packages module.** (fzx 0.121.0: `fzx -m packages:updates`; pipx replaced by uv) (p2) [feature] (done 2026-11-26 20:59) Decided 2026-11-26:
   rows from `audit packages list -u -T` (every manager, colored by level), alt-u upgrades the marked rows
   through `audit packages update REFS`, toggles for patch/minor/major and per manager. Waiting for the
   uncommitted work in the fzx checkout (VERSION 0.119.0, menu/session changes) to be committed first.
   In the same change, replace fzx's pipx mode with uv (uv tool list / upgrade / uninstall), as asked 2026-11-26.
-- [x] **One aligned package list with update levels, and fzf selection.** (p2) [feature] (2026-11-26, asked for: `audit packages list` with -M/-g/-u/-T, `update -g/--all/--pick`; ctrl+f/ctrl+b paging)
-- [x] **Preview package updates and history pruning from reports.** (`a` on a dashboard row or report, `alt-x` in fzf: the command's action on the terminal; the packages screen covers selected updates) [feature] (p3)
+- [x] **One aligned package list with update levels, and fzf selection.** (p2) [feature] (done 2026-11-26 19:59) (2026-11-26, asked for: `audit packages list` with -M/-g/-u/-T, `update -g/--all/--pick`; ctrl+f/ctrl+b paging)
+- [x] **Preview package updates and history pruning from reports.** (`a` on a dashboard row or report, `alt-x` in fzf: the command's action on the terminal; the packages screen covers selected updates) [feature] (done 2026-11-26 19:42) (p3)
   Offer outdated-only inventory, selected-package update plans and history
   prune plans from the dashboard/fzf interfaces. Keep scope visible, require
   confirmation for changes, and display failures and backup locations.
-- [x] **Markers and icons in the printed task list.** (p3) [feature]
+- [x] **Markers and icons in the printed task list.** (p3) [feature] (done 2026-11-26 10:49)
   The task editor now marks priorities and shows command icons (internal/tui/tasks.go),
   but `audit todo` (render.Printer.Todos in internal/render/summary.go) and the fzf
   task lines still print bare words. Use the same Glyphs there so the three agree.
 
 ### Dashboard readability (completed 2026-11-26)
 
-- [x] **Describe the selected command under the list.** (p3) [feature] As the cursor
+- [x] **Describe the selected command under the list.** (p3) [feature] (done 2026-11-26 10:52) As the cursor
   moves over the top-level rows (system, packages, repos, ...), show one line
   below the table on what that command scans for, taken from each cobra
   command's Short so the two cannot drift.
-- [x] **Make finding and task count columns distinguishable.** (p2) [bug] The
+- [x] **Make finding and task count columns distinguishable.** (p2) [bug] (done 2026-11-26 17:43) The
   dashboard rows read `● 21 ▲ 138 ◆ 95 ○ 116 | ● 4 ◐ 1 ○ 96 ◇ 12`, and the
   styles in FindingCounts/TaskCounts (internal/render/summary.go) do not line up:
   `◆ 95` (suggestion) and `○ 96` (low priority) share a color with different
@@ -393,53 +393,53 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### Review findings (2026-11-26) (completed 2026-11-26)
 
-- [x] **`files clean -C all` empties the trash after moving files into it.** (p1) [bug]
+- [x] **`files clean -C all` empties the trash after moving files into it.** (p1) [bug] (done 2026-11-26 02:17)
   PlanClean (internal/files/clean.go) appended `gio trash --empty` after the orphaned,
   downloads and duplicates `gio trash` steps, and RunUpdates runs steps in order, so
   "move to the trash" was permanent. The empty step now runs first.
-- [x] **Re-check targets before `files clean` acts on a saved scan.** (p2) [bug] The
+- [x] **Re-check targets before `files clean` acts on a saved scan.** (p2) [bug] (done 2026-11-26 07:39) The
   plan comes from the saved run (stale after 168h). Duplicates trash every copy but
   `Paths[0]` without checking the kept copy still exists with the same content; `Safe`
   only Lstats the target (no symlink resolution in the path); build dirs are not
   re-checked for idleness. Re-check size/mtime/hash and idleness at clean time, skip
   what changed with a reason, and warn past `stale.warn`.
-- [x] **Guard `audit history sync`.** (p2) [bug] internal/history/history.go replaces the
+- [x] **Guard `audit history sync`.** (p2) [bug] (done 2026-11-26 09:26) internal/history/history.go replaces the
   zsh history from histdb with no check that histdb is non-empty or covers the file,
   no lock or changed-since check like prune, restores the old mtime on the new file
   (`os.Chtimes`, line 124), writes commands without zsh metafication, never prints the
   backup path, and finds the target by `zsh` in the basename. Refuse on an empty or
   smaller histdb without `--force`, reuse prune's lock/recheck, keep the new mtime,
   metafy (with a round-trip test), print the backup, accept an explicit target.
-- [x] **Expand and validate `data_dir`.** (p2) [bug] `export.dir` goes through
+- [x] **Expand and validate `data_dir`.** (p2) [bug] (done 2026-11-26 02:22) `export.dir` goes through
   expandHome, `data_dir` does not (internal/config/config.go:511), so `~/...` or a
   relative path creates a separate database under the working directory. Expand `~`
   and `$VAR`, reject relative paths in validate(), test it.
-- [x] **Warn on unknown config keys.** (p2) [feature] `v.Unmarshal(cfg)` ignores typos
+- [x] **Warn on unknown config keys.** (p2) [feature] (done 2026-11-26 04:34) `v.Unmarshal(cfg)` ignores typos
   such as `packages.registery.max_age`. Decode with ErrorUnused (or diff
   `v.AllKeys()` against the struct); warn on load, fail in `audit config`.
-- [x] **Handle a symlinked binary in `bins install`.** (refused, not followed: which file a link should update is the user's call) (p3) [bug] findBin
+- [x] **Handle a symlinked binary in `bins install`.** (refused, not followed: which file a link should update is the user's call) (p3) [bug] (done 2026-11-26 09:29) findBin
   (cmd/audit/cmd/bins.go) uses Lstat + IsRegular, so a symlinked binary is "not found"
   and the install lands in `scan_dirs[0]`, replacing the link or leaving two copies.
   Resolve and replace the target (or refuse), then check `env.Which(name)` matches.
-- [x] **Keep the task server token off process command lines.** (done as a one-time link exchanged for a cookie; the link itself still passes through xdg-open) (p3) [bug] `todo
+- [x] **Keep the task server token off process command lines.** (done as a one-time link exchanged for a cookie; the link itself still passes through xdg-open) (p3) [bug] (done 2026-11-26 11:47) `todo
   --serve --open` passes `?token=` to xdg-open, readable in /proc/*/cmdline without
   hidepid, while internal/taskserver's doc says other local users cannot reach tasks.
   Swap a single-use URL token for an HttpOnly SameSite=Strict cookie, or fix the claim.
-- [x] **Report signals and cancels apart from timeouts.** (p3) [bug] internal/exec/exec.go
+- [x] **Report signals and cancels apart from timeouts.** (p3) [bug] (done 2026-11-26 02:35) internal/exec/exec.go
   maps any negative exit code (SIGSEGV, OOM kill, Ctrl-C) to ExitTimeout, so update
   results and explain prompts say "timed out" for crashes. Check ctx.Err() and
   WaitStatus.Signaled(); add ExitSignal/ExitCanceled.
-- [x] **Create the environment capture's side files in a private directory.** (p3) [bug]
+- [x] **Create the environment capture's side files in a private directory.** (p3) [bug] (done 2026-11-26 02:37)
   internal/environment/capture.go creates `$AUDIT_ENV_OUT.t` and `.s` by shell
   redirection in shared /tmp with guessable names. Use os.MkdirTemp (0700) for all three.
-- [x] **Gate the release workflow and refresh its metadata.** (MIT LICENSE added 2026-11-26) (p3) [chore]
+- [x] **Gate the release workflow and refresh its metadata.** (MIT LICENSE added 2026-11-26) (p3) [chore] (done 2026-11-26 06:50)
   .github/workflows/release.yml runs goreleaser on a tag with no test step; the
   `go mod tidy` hook mutates the tree (use `go mod tidy -diff`); .goreleaser.yml's
   header describes the old sysaudit tool and archives `LICENSE*`, which does not exist.
 
 ### Review findings (2026-11-26, second pass) (completed 2026-11-27)
 
-- [x] **Build on a supported Go.** (p1) [security] `govulncheck ./...` reports 36
+- [x] **Build on a supported Go.** (p1) (done 2026-11-27 00:33) [security] `govulncheck ./...` reports 36
   vulnerabilities reachable from audit's code: most in the standard library
   of go1.25.7 (net/http, html/template, crypto/x509, crypto/tls, net/url;
   `htmlreport.WriteTasks`, the tasks server and `repos.ParseRemote` are on
@@ -451,13 +451,13 @@ them from being noise (one per check, dismissable like ignore rules).
   release workflow use `go-version: '1.25'`. Move go.mod, CI and release to a
   supported Go, install it locally, update x/net, x/text and goldmark, and
   add `govulncheck ./...` to `just check` or CI so this shows up on its own.
-- [x] **Update the other dependencies.** (p3) [housekeeping] `go list -u -m all`
+- [x] **Update the other dependencies.** (p3) (done 2026-11-27 00:47) [housekeeping] `go list -u -m all`
   lists 30+ newer modules, among them charmbracelet/bubbles v1.0.0 (from
   v0.21.0; check for API changes in the list, viewport and textinput
   components the TUI uses), x/ansi v0.12.0, chroma v2.27.0 and gopsutil
   v4.26.10. Update in one change after the Go move, with the TUI tests and a
   look at the dashboard.
-- [x] **One scan of a command at a time.** (p3) [bug] Nothing stops the schedule
+- [x] **One scan of a command at a time.** (p3) [bug] (done 2026-11-27 00:33) Nothing stops the schedule
   timer's `audit -r` and a manual scan (or the dashboard's rescan) of the
   same command from overlapping. SQLite's WAL mode and busy timeout keep the
   writes from failing, and the fixes log reads the old status inside the
@@ -467,27 +467,27 @@ them from being noise (one per check, dismissable like ignore rules).
   decides the task rows. A per-command lock (flock on a file in the state
   directory) held across Execute would serialize them, with the waiting run
   saying what it waits for.
-- [x] **Honor ctrl+c in the GitHub login lookup.** (p3) [bug] `reposScanner`
+- [x] **Honor ctrl+c in the GitHub login lookup.** (p3) [bug] (done 2026-11-27 00:33) `reposScanner`
   asks `githubUser(context.Background(), true)`, so an interrupt during the
   first repos scan (before the login is remembered) waits up to 15s for `gh`.
   Pass the command's context through `reposScanner`.
-- [x] **Long flag names in the man page.** (p3) [docs] 21 flags appear in
+- [x] **Long flag names in the man page.** (p3) [docs] (done 2026-11-27 00:33) 21 flags appear in
   `man/audit.1.md` only by their letter (`-O`, `-s`, `-P`, ...): --categories,
   --dir, --dirty, --hint, --installed, --limit, --lines, --move, --no-fetch,
   --note, --offline, --orphans, --owner, --path, --port, --push, --release,
   --serve, --since, --skip-checksum, --tasks. Name both forms, and extend
   `TestEveryFlagHasShortForm` (or a sibling) to check that every long flag
   is in the man page.
-- [x] **Images behind their tag in `audit containers`.** (p3) [feature] Left out
+- [x] **Images behind their tag in `audit containers`.** (p3) [feature] (done 2026-11-27 01:07) Left out
   of the containers scanner: an image whose tag now points at a newer digest
   in its registry (`docker manifest inspect` or `skopeo inspect` against the
   local `RepoDigests`), reported as info with the pull command. Needs
   network and registry auth, so off by default (`containers.check_tags`).
-- [x] **Fixes log on the dashboard and in HTML.** (p3) [feature] `audit history
+- [x] **Fixes log on the dashboard and in HTML.** (p3) [feature] (done 2026-11-27 01:51) `audit history
   runs fixes` is terminal-only. A dashboard panel (the last few fixes under
   the table, or a key that opens the log as a report) and a section on the
   tasks page would show the same data where the tasks are.
-- [x] **Coverage of the renderers and two scanners.** (p3) [test] Lowest
+- [x] **Coverage of the renderers and two scanners.** (p3) [test] (done 2026-11-27 02:00) Lowest
   per-package coverage: `internal/scan/users` 66.9%, `internal/render` 70.7%,
   `internal/scan/storage` 72.0%, `cmd/audit/cmd` 77.6%. render's report and
   package views carry the most untested branches (empty data, narrow
@@ -497,7 +497,7 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ### Review findings (2026-11-27) (completed 2026-11-27)
 
-- [x] **Actions outside the scan lock.** (p3) [bug] `lockCommand` is taken only
+- [x] **Actions outside the scan lock.** (p3) [bug] (done 2026-11-27 05:54) `lockCommand` is taken only
   inside `Engine.Execute`, so the apply step of `packages update`, `repos
   sync` and the `clean` actions runs unlocked between its scan and its
   rescan. Two updates at once (a terminal and the dashboard's `a`) both
@@ -505,15 +505,15 @@ them from being noise (one per check, dismissable like ignore rules).
   lock across plan, apply and rescan needs Execute to accept a held lock:
   flock locks belong to the open file, so a second `lockCommand` in the
   same process waits on the first.
-- [x] **Redraw the fixes screen on resize.** (p3) [bug] The `L` screen renders at
+- [x] **Redraw the fixes screen on resize.** (p3) [bug] (done 2026-11-27 05:54) The `L` screen renders at
   the width it had when opened; the `WindowSizeMsg` case reloads only
   `screenReport`, so after a resize the totals table keeps its old width
   (cut off, or narrow). Reload it there too.
-- [x] **Repeated sentence in the todo man entry.** (p3) [docs] `man/audit.1.md`'s
+- [x] **Repeated sentence in the todo man entry.** (p3) [docs] (done 2026-11-27 05:54) `man/audit.1.md`'s
   `todo` entry says "**F** in the task editor runs the same **audit todo
   fix**, so it asks there too. Closed tasks are refused. **F** in the task
   editor does the same for the selected task." Drop the second F sentence.
-- [x] **Docker Hub pull quota in the tag check.** (measured 2026-11-27: 9 pulls per buildx lookup of alpine, 0 for a HEAD; audit now sends the HEAD itself) (p3) [performance] With
+- [x] **Docker Hub pull quota in the tag check.** (measured 2026-11-27: 9 pulls per buildx lookup of alpine, 0 for a HEAD; audit now sends the HEAD itself) (p3) (done 2026-11-27 06:04) [performance] With
   `containers.check_tags`, `skopeo inspect` GETs each image's manifest (and
   its config blob), and Docker Hub counts manifest GETs against the pull
   rate limit (100 per 6h anonymous); a HEAD of the manifest, which returns
