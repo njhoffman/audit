@@ -166,7 +166,10 @@ type Result struct {
 	Findings []finding.Finding
 	Stats    []run.Stat
 	Errors   []string
-	Data     Data
+	// Failed are the parts, or single checks of one, that could not look at
+	// everything ("logs.", "storage.smart").
+	Failed []string
+	Data   Data
 }
 
 // RawData encodes the payload for run.Run.Data.
@@ -197,11 +200,19 @@ func (s *Scanner) Scan(ctx context.Context) (*Result, error) {
 				return nil, ctx.Err()
 			}
 			res.Errors = append(res.Errors, fmt.Sprintf("%s: %v", p.Kind, err))
+			res.Failed = append(res.Failed, p.Kind+".")
 			continue
 		}
 		res.Findings = append(res.Findings, Convert(p.Kind, sr.Findings)...)
 		res.Stats = append(res.Stats, Stats(p.Kind, sr.Summary)...)
-		res.Errors = append(res.Errors, summaryErrors(p.Kind, sr.Summary)...)
+		for _, e := range summaryErrors(p.Kind, sr.Summary) {
+			res.Errors = append(res.Errors, e)
+			failed := p.Kind + "."
+			if strings.HasPrefix(e, "storage: smartctl") {
+				failed = "storage.smart"
+			}
+			res.Failed = append(res.Failed, failed)
+		}
 		res.Data.Parts[p.Kind] = sr.Summary
 	}
 	finding.Sort(res.Findings)
@@ -365,9 +376,21 @@ func scalar(f float64) string {
 }
 
 // summaryErrors lifts per-source read failures (the logs summary's "errors"
-// map) into run errors so they are not lost in Data.
+// map, storage's "errors" list, the bus scopes services "skipped") into run
+// errors so they are not lost in Data.
 func summaryErrors(kind string, summary map[string]any) []string {
-	raw, ok := normalize(summary)["errors"].(map[string]any)
+	m := normalize(summary)
+	if list, ok := m["errors"].([]any); ok {
+		out := make([]string, len(list))
+		for i, e := range list {
+			out[i] = fmt.Sprintf("%s: %v", kind, e)
+		}
+		return out
+	}
+	raw, ok := m["errors"].(map[string]any)
+	if !ok && kind == "services" {
+		raw, ok = m["skipped"].(map[string]any)
+	}
 	if !ok {
 		return nil
 	}

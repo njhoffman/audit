@@ -147,7 +147,11 @@ func (s *SystemScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outco
 	if pps := s.programPackages(ctx, res, now); pps != nil {
 		res.Data.Parts["programs"]["packages"] = pps
 	}
-	return &Outcome{Findings: res.Findings, Stats: res.Stats, Errors: res.Errors, Data: res.RawData()}, nil
+	var gaps []Gap
+	for _, f := range res.Failed {
+		gaps = append(gaps, Gap{Check: f})
+	}
+	return &Outcome{Findings: res.Findings, Stats: res.Stats, Errors: res.Errors, Data: res.RawData(), Gaps: gaps}, nil
 }
 
 // EnvironmentScanner adapts environment.Scanner.
@@ -193,7 +197,15 @@ func (s *EnvironmentScanner) Scan(ctx context.Context, rep progress.Reporter) (*
 	rep.Phase("checking environment", 0)
 	fs := environment.Analyze(res.State)
 	rep.Done()
-	return &Outcome{Findings: fs, Stats: res.Stats, Data: res.RawData()}, nil
+	var gaps []Gap
+	var errs []string
+	if sc := res.State.Shellcheck; sc != nil && sc.Err != "" {
+		errs, gaps = append(errs, sc.Err), append(gaps, Gap{Check: "shell.shellcheck"})
+	}
+	if !res.Captured {
+		errs, gaps = append(errs, "no login shell could be captured"), append(gaps, Gap{})
+	}
+	return &Outcome{Findings: fs, Stats: res.Stats, Data: res.RawData(), Errors: errs, Gaps: gaps}, nil
 }
 
 // PackagesScanner inventories package managers and runs the package checks.
@@ -468,7 +480,13 @@ func (s *PackagesScanner) Scan(ctx context.Context, rep progress.Reporter) (*Out
 	}
 	stats := append([]run.Stat{{Name: "environment", Value: source}}, packageStats(invs, skipped)...)
 	stats = append(stats, regStats...)
-	return &Outcome{Findings: fs, Stats: stats, Data: data, Errors: errs}, nil
+	var gaps []Gap
+	for _, inv := range invs {
+		if inv.Error != "" {
+			gaps = append(gaps, Gap{Subject: inv.Manager})
+		}
+	}
+	return &Outcome{Findings: fs, Stats: stats, Data: data, Errors: errs, Gaps: gaps}, nil
 }
 
 // withCarried adds the last results of the skipped system managers to invs,

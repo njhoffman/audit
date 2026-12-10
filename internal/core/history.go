@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -109,5 +110,12 @@ func (s *HistoryScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outc
 	} else if !os.IsNotExist(e) {
 		errs = append(errs, fmt.Sprintf("histdb: %v", e))
 	}
-	return &Outcome{Findings: fs, Errors: errs, Stats: stats}, nil
+	var gaps []Gap
+	for _, p := range s.Options.Files {
+		p = filepath.Clean(p)
+		if slices.ContainsFunc(errs, func(e string) bool { return strings.HasPrefix(e, p+": ") }) {
+			gaps = append(gaps, Gap{Subject: p})
+		}
+	}
+	return &Outcome{Findings: fs, Errors: errs, Stats: stats, Gaps: gaps}, nil
 }

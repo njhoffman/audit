@@ -39,5 +39,14 @@ func (s *ContainersScanner) Scan(ctx context.Context, rep progress.Reporter) (*O
 	if err != nil {
 		return nil, err
 	}
-	return &Outcome{Findings: res.Findings, Stats: res.Stats, Data: data}, nil
+	var gaps []Gap
+	for _, e := range res.Data.Engines {
+		switch {
+		case e.Error != "":
+			gaps = append(gaps, Gap{Subject: e.Name})
+		case e.Tags != nil && (e.Tags.Error != "" || len(e.Tags.Failed) > 0):
+			gaps = append(gaps, Gap{containers.CheckBehind, e.Name})
+		}
+	}
+	return &Outcome{Findings: res.Findings, Stats: res.Stats, Data: data, Gaps: gaps}, nil
 }

@@ -48,6 +48,8 @@ type SyntaxResult struct {
 
 // ShellcheckResult holds shellcheck's comments per file.
 type ShellcheckResult struct {
+	// Err says why files were left unchecked, "" when none was.
+	Err       string
 	Installed bool                `json:"installed"`
 	Comments  map[string][]string `json:"comments,omitempty"`
 	Levels    map[string]string   `json:"levels,omitempty"` // worst level per file

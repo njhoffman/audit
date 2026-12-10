@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/njhoffman/audit/internal/aiusage"
@@ -26,6 +27,37 @@ type Outcome struct {
 	Stats    []run.Stat
 	Errors   []string
 	Data     json.RawMessage
+	// Gaps are what the scan could not look at; tasks there stay as they
+	// are instead of counting as fixed.
+	Gaps []Gap
+}
+
+// Gap is a part of a scan that failed: the checks whose id starts with Check
+// ("" for all), about Subject and what it names (PATH, "manager:package"),
+// or about anything when Subject is "".
+type Gap struct{ Check, Subject string }
+
+func (g Gap) covers(t todo.Todo) bool {
+	if !strings.HasPrefix(t.Check, g.Check) {
+		return false
+	}
+	if g.Subject == "" || t.Source == todo.FromAggregate {
+		return true
+	}
+	rest, ok := strings.CutPrefix(t.Key, t.Command+":"+t.Check+":"+g.Subject)
+	return ok && (rest == "" || rest[0] == ':')
+}
+
+// outsideGaps drops the stored tasks a failed part of the scan would have
+// reported, unless it did.
+func outsideGaps(gaps []Gap, existing, derived []todo.Todo) []todo.Todo {
+	seen := map[string]bool{}
+	for _, d := range derived {
+		seen[d.Key] = true
+	}
+	return slices.DeleteFunc(existing, func(t todo.Todo) bool {
+		return !seen[t.Key] && slices.ContainsFunc(gaps, func(g Gap) bool { return g.covers(t) })
+	})
 }
 
 // Scanner is one command's scan.
@@ -170,6 +202,7 @@ func (e *Engine) Execute(ctx context.Context, s Scanner, rep progress.Reporter) 
 		out.Findings = append(out.Findings, add...)
 		if note != "" {
 			out.Errors = append(out.Errors, note)
+			out.Gaps = append(out.Gaps, Gap{Check: llm.CheckAIReview})
 		}
 	}
 	kept, ignored := finding.NewIgnorer(e.Config.Ignore).Split(out.Findings)
@@ -187,14 +220,14 @@ func (e *Engine) Execute(ctx context.Context, s Scanner, rep progress.Reporter) 
 	if err := e.Store.Prune(ctx, r.Command, e.Config.History); err != nil {
 		return nil, fmt.Errorf("prune history: %w", err)
 	}
-	n, err := e.reconcile(ctx, s, r)
+	n, err := e.reconcile(ctx, s, r, out.Gaps)
 	if err != nil {
 		return nil, err
 	}
 	return &Result{Run: r, TaskChanges: n}, nil
 }
 
-func (e *Engine) reconcile(ctx context.Context, s Scanner, r *run.Run) (int, error) {
+func (e *Engine) reconcile(ctx context.Context, s Scanner, r *run.Run, gaps []Gap) (int, error) {
 	existing, err := e.Store.Todos(ctx, r.Command)
 	if err != nil {
 		return 0, fmt.Errorf("load tasks: %w", err)
@@ -202,6 +235,9 @@ func (e *Engine) reconcile(ctx context.Context, s Scanner, r *run.Run) (int, err
 	derived := todo.Derive(r.Findings)
 	if r.Scope != "" {
 		existing = inScope(s, existing, derived)
+	}
+	if len(gaps) > 0 {
+		existing = outsideGaps(gaps, existing, derived)
 	}
 	writes, changes := todo.Reconcile(r.Command, existing, derived, r.FinishedAt)
 	if len(writes) == 0 {

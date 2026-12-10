@@ -53,5 +53,9 @@ func (s *FilesScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outcom
 	if err != nil {
 		return nil, err
 	}
-	return &Outcome{Findings: fs, Stats: stats, Data: data, Errors: errs}, nil
+	var gaps []Gap
+	if len(errs) > 0 { // the duplicate check stopped at files.hash_limit
+		gaps = append(gaps, Gap{Check: "files.duplicates"})
+	}
+	return &Outcome{Findings: fs, Stats: stats, Data: data, Errors: errs, Gaps: gaps}, nil
 }

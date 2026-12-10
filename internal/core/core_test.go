@@ -30,6 +30,7 @@ type fakeScanner struct {
 	err            error
 	scans          int
 	owns           []string
+	gaps           []Gap
 }
 
 func (f *fakeScanner) Command() string { return f.command }
@@ -39,7 +40,7 @@ func (f *fakeScanner) Scan(context.Context, progress.Reporter) (*Outcome, error)
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &Outcome{Findings: append([]finding.Finding{}, f.findings...), Errors: []string{"part: x"}}, nil
+	return &Outcome{Findings: append([]finding.Finding{}, f.findings...), Errors: []string{"part: x"}, Gaps: f.gaps}, nil
 }
 
 type ownerScanner struct{ *fakeScanner }
@@ -553,5 +554,43 @@ func TestPackagesScanRegistryCache(t *testing.T) {
 	want := []string{`no installed package matches "nope"`, "uv:mine was installed from path:/src/mine, not a registry"}
 	if !reflect.DeepEqual(out.Errors, want) {
 		t.Errorf("errors = %q", out.Errors)
+	}
+}
+
+func TestGapsKeepTasks(t *testing.T) {
+	e, _ := engine(t)
+	all := []finding.Finding{
+		fnd("logs.oom", "journal", finding.Error),
+		fnd("registry.x", "uv:ruff", finding.Warning),
+		fnd("registry.x", "uvicorn:y", finding.Warning),
+		fnd("users.info", "a", finding.Info),
+	}
+	s := &fakeScanner{command: "system", findings: all}
+	if _, err := e.Execute(t.Context(), s, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.findings, s.gaps = nil, []Gap{{Check: "logs."}, {Subject: "uv"}}
+	if _, err := e.Execute(t.Context(), s, nil); err != nil {
+		t.Fatal(err)
+	}
+	ts, err := e.Store.Todos(t.Context(), "system")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The rolled-up task names no subject, so any gap of its command keeps it.
+	want := map[string]todo.Status{"logs.oom": todo.Open, "uv:ruff": todo.Open, "uvicorn:y": todo.Resolved, "users.info": todo.Open}
+	for k, st := range want {
+		for _, x := range ts {
+			if strings.Contains(x.Key, k) && x.Status != st {
+				t.Errorf("%s is %s, want %s", x.Key, x.Status, st)
+			}
+		}
+	}
+	s.gaps = nil
+	if _, err := e.Execute(t.Context(), s, nil); err != nil {
+		t.Fatal(err)
+	}
+	if ts, _ = e.Store.Todos(t.Context(), "system"); ts[0].Status != todo.Resolved {
+		t.Errorf("a complete scan resolves it: %+v", ts[0])
 	}
 }

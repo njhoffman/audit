@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/njhoffman/audit/internal/config"
@@ -67,5 +69,9 @@ func (s *ScriptsScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outc
 	if err != nil {
 		return nil, err
 	}
-	return &Outcome{Findings: fs, Stats: stats, Data: data, Errors: errs}, nil
+	var gaps []Gap
+	if slices.ContainsFunc(errs, func(e string) bool { return strings.HasPrefix(e, "shellcheck: ") }) {
+		gaps = append(gaps, Gap{Check: "script.shellcheck"})
+	}
+	return &Outcome{Findings: fs, Stats: stats, Data: data, Errors: errs, Gaps: gaps}, nil
 }

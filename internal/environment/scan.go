@@ -69,6 +69,9 @@ type Result struct {
 	State *State
 	Data  Data
 	Stats []run.Stat
+	// Captured is false when no login shell answered and the checks ran
+	// over audit's own environment.
+	Captured bool
 }
 
 // RawData encodes the payload for run.Run.Data.
@@ -152,7 +155,7 @@ func (s *Scanner) Scan(ctx context.Context) *Result {
 		Syntax: syntax, Shellcheck: sc, SlowStartup: s.SlowStartup, Traced: traced,
 	}
 	res := &Result{
-		State: state,
+		State: state, Captured: env != s.Env,
 		Data: Data{EnvSource: source, Captures: captures, Scripts: scripts, Syntax: failedOnly(syntax),
 			Traced: sortedKeys(traced)},
 	}
@@ -324,6 +327,10 @@ func (s *Scanner) shellcheck(ctx context.Context, scripts []Script) *ShellcheckR
 			Comments []scComment `json:"comments"`
 		}
 		if err := json.Unmarshal([]byte(r.Stdout), &out); err != nil {
+			res.Err = "shellcheck: " + strings.TrimSpace(r.Stderr)
+			if r.Stderr == "" {
+				res.Err = fmt.Sprintf("shellcheck: no answer (exit status %d)", r.Code)
+			}
 			return
 		}
 		for _, c := range out.Comments {
