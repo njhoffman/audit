@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-10
+
 ### Added
 
 - `files clean -C appcache`: other programs' large `~/.cache` directories, which may hold downloaded models or history, go to the trash. The default `cache` category no longer deletes them; it only deletes caches known to be rebuilt.
