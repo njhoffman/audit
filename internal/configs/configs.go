@@ -48,6 +48,16 @@ type Options struct {
 	MaxBytes int64
 	// Inventories are the saved package inventories, for owners.
 	Inventories []packages.Inventory
+	// Used are paths something uses (PATH and fpath directories, histories):
+	// an entry that is one, or holds one, has an owner.
+	Used []string
+	// StartupFiles are shell startup files, and directories of them; an
+	// entry they name has an owner.
+	StartupFiles []string
+	// Recent, when set, gives an entry changed within it an owner: nothing
+	// writes the config of a program that is gone.
+	Recent time.Duration
+	Now    time.Time
 }
 
 // File is one parsed config file.
@@ -337,8 +347,8 @@ func Scan(ctx context.Context, o Options, rep progress.Reporter) (*Data, []findi
 		if e.Guess != "" {
 			msg += "; it matches the package " + e.Guess + ", which is not installed"
 		}
-		add("orphaned", finding.Info, e.Path, msg, "", &finding.Group{ID: "orphaned", Title: "Remove configs of uninstalled programs",
-			Hint: "audit configs clean moves them to the trash; ignore configs:config.orphaned:PATH for false matches"})
+		add("orphaned", finding.Info, e.Path, msg, "", &finding.Group{ID: "orphaned", Title: "Review configs of programs that look uninstalled",
+			Hint: "audit configs clean moves those matching an uninstalled package to the trash, and the others when named; ignore configs:config.orphaned:PATH for false matches"})
 	}
 	finding.Sort(out)
 	orphans := 0
@@ -434,6 +444,9 @@ var validators = []validator{
 		r := env.Run(ctx, "systemd-analyze", append([]string{"--user", "verify"}, units...), exec.Options{Timeout: time.Minute})
 		var out []validated
 		for _, line := range strings.Split(strings.TrimSpace(r.Stderr), "\n") {
+			if strings.HasSuffix(strings.TrimSpace(line), "is masked.") || strings.HasSuffix(strings.TrimSpace(line), "is masked") {
+				continue // on purpose
+			}
 			for _, u := range units {
 				if strings.Contains(line, filepath.Base(u)) {
 					out = append(out, validated{finding.Warning, u, oneLine(line), "systemctl --user cat the unit and fix it."})
@@ -508,7 +521,9 @@ var standardDot = map[string]bool{".cache": true, ".config": true, ".local": tru
 	".nix-defexpr": true, ".nix-profile": true, ".nix-channels": true, ".xsessionrc": true, ".Xdefaults": true,
 	".gtkrc-2.0": true, ".dmrc": true, ".esd_auth": true, ".bash_aliases": true, ".editorconfig": true,
 	// zsh's own files; "z" alone is too short to match the program by name.
-	".zshenv": true, ".zprofile": true, ".zlogin": true, ".zlogout": true, ".zcalc_history": true, ".zsh_history_bad": true}
+	".zshenv": true, ".zprofile": true, ".zlogin": true, ".zlogout": true, ".zcalc_history": true, ".zsh_history_bad": true,
+	// git's own files at the top of a dotfiles tree.
+	".gitmodules": true, ".gitattributes": true}
 
 // dotSuffixes are words a dotfile name adds to its program's name.
 var dotSuffixes = []string{"env", "profile", "login", "logout", "history", "ignore", "data", "rc", "conf", "config", "cfg", "db", "bdb"}
@@ -561,6 +576,16 @@ func owners(ctx context.Context, o Options) map[string]string {
 	for i, line := range strings.Split(r.Stdout, "\n") {
 		if f := strings.Fields(line); i > 0 && len(f) > 0 {
 			set(f[0], "snap:"+f[0])
+		}
+	}
+	for _, d := range []string{"/usr/share/applications", filepath.Join(env.Home, ".local/share/applications"),
+		"/var/lib/flatpak/exports/share/applications"} {
+		es, _ := os.ReadDir(d)
+		for _, e := range es {
+			if n, ok := strings.CutSuffix(e.Name(), ".desktop"); ok {
+				set(n, "desktop:"+n)
+				set(n[strings.LastIndexByte(n, '.')+1:], "desktop:"+n)
+			}
 		}
 	}
 	// Executables on PATH, traced to their apt package where dpkg knows the
@@ -653,14 +678,102 @@ func (o Owners) Owner(name string) string {
 	return ""
 }
 
+// desktopEntries are ~/.config children every desktop has, whatever their
+// extension; files.Installed knows the others.
+var desktopEntries = map[string]bool{"mimeapps.list": true, "user-dirs.dirs": true, "user-dirs.locale": true,
+	"kdeglobals": true, "autostart": true, "autostart-scripts": true, "monitors.xml": true, "environment.d": true,
+	"Trolltech.conf": true, "QtProject.conf": true, "gtkrc": true, "gtkrc-2.0": true, "xsettingsd": true,
+	"gnome-initial-setup-done": true, "trashrc": true, "electron-flags.conf": true}
+
+// startupText is the text of the shell startup files, to look entries up in.
+func startupText(env *exec.Env, files []string) string {
+	var b strings.Builder
+	add := func(p string) {
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Size() < 1<<20 {
+			if data, err := os.ReadFile(p); err == nil { // #nosec G304 -- the user's own startup files
+				b.Write(data)
+				b.WriteByte('\n')
+			}
+		}
+	}
+	for _, f := range files {
+		f = env.Expand(f)
+		add(f)
+		es, _ := os.ReadDir(f)
+		for _, e := range es {
+			add(filepath.Join(f, e.Name()))
+		}
+	}
+	return b.String()
+}
+
+// mentioned reports whether text names the entry at p as a path.
+func mentioned(text, p, cfg string) bool {
+	pre := `/`
+	if filepath.Dir(p) == cfg {
+		pre = `(?:\.config|CONFIG_HOME\}?)"?/`
+	}
+	return regexp.MustCompile(pre + regexp.QuoteMeta(filepath.Base(p)) + `(?:[^A-Za-z0-9_.-]|$)`).MatchString(text)
+}
+
+// newest is the latest modification time of p and what is in it.
+func newest(p string) time.Time {
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		p = real
+	}
+	var t time.Time
+	_ = filepath.WalkDir(p, func(_ string, e fs.DirEntry, err error) error {
+		if err == nil {
+			if info, err := e.Info(); err == nil && info.ModTime().After(t) {
+				t = info.ModTime()
+			}
+		}
+		return nil
+	})
+	return t
+}
+
+// inUse says how p is in use although no program of its name is installed,
+// "" when nothing shows it is.
+func (o Options) inUse(p, startup string) string {
+	for _, u := range o.Used {
+		if u = filepath.Clean(u); u == p || strings.HasPrefix(u, p+string(filepath.Separator)) {
+			return "in use: " + u
+		}
+	}
+	if mentioned(startup, p, o.Env.XDG("XDG_CONFIG_HOME")) {
+		return "in use: shell startup"
+	}
+	if o.Recent > 0 {
+		now := o.Now
+		if now.IsZero() {
+			now = time.Now()
+		}
+		if t := newest(p); now.Sub(t) < o.Recent {
+			return "in use: changed " + t.Format(time.DateOnly)
+		}
+	}
+	return ""
+}
+
 // entries lists ~/.config children and home dot-entries with their owners.
 func entries(ctx context.Context, o Options) []Entry {
 	env := o.Env
 	own := NewOwners(owners(ctx, o))
 	var out []Entry
 	cfg := env.XDG("XDG_CONFIG_HOME")
+	startup := startupText(env, o.StartupFiles)
 	consider := func(p, name string) {
-		e := Entry{Path: p, Owner: own.Owner(name)}
+		// The whole name first: "gtk-3.0" and "mimeapps.list" are names,
+		// not a name and an extension.
+		base := filepath.Base(p)
+		e := Entry{Path: p, Owner: own.m[files.Normalize(strings.TrimPrefix(base, "."))]}
+		if e.Owner == "" {
+			e.Owner = own.Owner(name)
+		}
+		if e.Owner == "" && (filepath.Dir(p) == cfg && desktopEntries[base] || files.Installed(base, map[string]bool{})) {
+			e.Owner = "desktop"
+		}
 		if name == "audit" {
 			// audit's own config is never an orphan, installed on PATH or
 			// not.
@@ -669,6 +782,9 @@ func entries(ctx context.Context, o Options) []Entry {
 		if e.Owner == "" && files.Installed(name, map[string]bool{}) {
 			// Desktop-wide entries (mime, fontconfig...) need no owner.
 			e.Owner = "desktop"
+		}
+		if e.Owner == "" {
+			e.Owner = o.inUse(p, startup)
 		}
 		if e.Owner == "" {
 			// Only orphans are sized: sizing every dot-directory means

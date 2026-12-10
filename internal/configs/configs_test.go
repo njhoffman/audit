@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/njhoffman/audit/internal/exec"
 	"github.com/njhoffman/audit/internal/progress"
@@ -155,5 +156,47 @@ func TestScan(t *testing.T) {
 	}
 	if d.Parsed != 5 || len(stats) != 2 {
 		t.Errorf("parsed %d (node_modules skipped), stats %v", d.Parsed, stats)
+	}
+}
+
+func TestEntriesInUse(t *testing.T) {
+	home := t.TempDir()
+	cfg := filepath.Join(home, ".config")
+	old := time.Now().Add(-400 * 24 * time.Hour)
+	for _, rel := range []string{".zinit/bin/x", ".secrets", ".config/gtk-3.0/settings", ".config/mimeapps.list", ".config/fresh/a",
+		".config/gone/a", ".histdb/h.db", ".config/named/a", ".gonetoo"} {
+		p := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rc := filepath.Join(t.TempDir(), "rc")
+	if err := os.WriteFile(rc, []byte("source \"$HOME/.secrets\"\n. ${XDG_CONFIG_HOME}/named/a\n# ~/.gonetoo-else\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := filepath.WalkDir(home, func(p string, _ os.DirEntry, _ error) error {
+		if strings.Contains(p, "/fresh") {
+			return nil
+		}
+		return os.Chtimes(p, old, old)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	oldInfo := DpkgInfo
+	DpkgInfo = t.TempDir()
+	t.Cleanup(func() { DpkgInfo = oldInfo })
+	env := &exec.Env{Vars: map[string]string{"HOME": home, "XDG_CONFIG_HOME": cfg}, Home: home, Runner: &exec.Fake{}}
+	var orphans []string
+	for _, e := range entries(t.Context(), Options{Env: env, Recent: 30 * 24 * time.Hour, StartupFiles: []string{rc},
+		Used: []string{filepath.Join(home, ".zinit/bin"), filepath.Join(home, ".histdb/h.db")}}) {
+		if e.Owner == "" {
+			orphans = append(orphans, strings.TrimPrefix(e.Path, home))
+		}
+	}
+	if got := strings.Join(orphans, " "); got != "/.config/gone /.gonetoo" {
+		t.Errorf("orphans: %s", got)
 	}
 }

@@ -3,6 +3,9 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
+	"slices"
+	"time"
 
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/configs"
@@ -24,8 +27,22 @@ func NewConfigs(cfg *config.Config, env *exec.Env, invs []packages.Inventory) *C
 	for i, r := range cc.Roots {
 		roots[i] = env.Expand(r)
 	}
+	used := slices.Concat(env.Path(), filepath.SplitList(env.Get("FPATH")), filepath.SplitList(env.Get("fpath")))
+	for _, p := range append([]string{cfg.ShellHistory.HistDB, cfg.DataDir}, cfg.ShellHistory.Files...) {
+		if p != "" {
+			used = append(used, env.Expand(p))
+		}
+	}
+	for _, v := range []string{"ZDOTDIR", "HISTFILE", "VIRTUAL_ENV", "NVM_DIR", "PYENV_ROOT", "SDKMAN_DIR"} {
+		if p := env.Get(v); p != "" {
+			used = append(used, p)
+		}
+	}
+	// The files a shell reads by itself, whatever the config lists.
+	startup := slices.Concat(cfg.Environment.StartupFiles, cfg.Environment.StartupDirs, []string{"~/.profile", "~/.xinitrc",
+		"~/.xprofile", "~/.bashrc", "~/.bash_profile", "~/.zshrc", "~/.zshenv", "~/.gitconfig"})
 	return &ConfigsScanner{Options: configs.Options{Env: env, Roots: roots, MaxDepth: cc.MaxDepth, Exclude: cc.Exclude,
-		MaxBytes: cc.MaxKB << 10, Inventories: invs}}
+		MaxBytes: cc.MaxKB << 10, Inventories: invs, Used: used, StartupFiles: startup, Recent: 30 * 24 * time.Hour}}
 }
 
 // Command implements Scanner.

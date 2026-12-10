@@ -92,8 +92,9 @@ func newConfigsCleanCmd(a *app) *cobra.Command {
 		Short: "Move configs of uninstalled programs to the trash",
 		Long: `Plan moving the orphaned configs of the saved configs results to the trash
 (gio trash), each one confirmed in the plan like a package update (--yes,
---dry-run). Paths limit the plan. An entry must still exist and lie in
-home; ignore false matches with configs:config.orphaned:PATH so they are
+--dry-run). Only those named like an uninstalled apt package are planned;
+the others may be in use, so name their paths to remove them. Paths limit
+the plan to those entries. An entry must still exist and lie in home; ignore false matches with configs:config.orphaned:PATH so they are
 never planned. --last shows the last cleanup (files or configs).`,
 		RunE: func(c *cobra.Command, args []string) error {
 			if err := a.load(); err != nil {
@@ -143,8 +144,15 @@ func (a *app) cleanConfigs(ctx context.Context, paths []string, f cleanFlags) er
 	}
 	opts := files.CleanOptions{Home: a.env.Home, Roots: []string{a.env.Home}}
 	var plan packages.Plan
+	weak := 0
 	for _, e := range d.Entries {
 		if e.Owner != "" || !reported[e.Path] || !named(e.Path, paths, a) {
+			continue
+		}
+		// Matching no program is weak evidence on its own: those are only
+		// planned when named.
+		if e.Guess == "" && len(paths) == 0 {
+			weak++
 			continue
 		}
 		it := packages.Planned{Kind: files.KindClean, Package: packages.Package{Manager: "config", Name: e.Path, Ident: e.Path,
@@ -153,6 +161,9 @@ func (a *app) cleanConfigs(ctx context.Context, paths []string, f cleanFlags) er
 			it.Skip = "gone, or outside home"
 		}
 		plan.Items = append(plan.Items, it)
+	}
+	if weak > 0 && !f.json {
+		say(a.errOut, "%d more match no program but may be in use: audit configs --orphans lists them; name the ones to remove.\n", weak)
 	}
 	ok, err := a.planGate(plan, runtimeFlags{dryRun: f.dryRun, yes: f.yes, json: f.json}, "Move %d config(s) to the trash?", "Nothing to clean.")
 	if !ok || err != nil {

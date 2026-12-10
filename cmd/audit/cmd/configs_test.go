@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestConfigsScanAndClean(t *testing.T) {
@@ -33,6 +34,12 @@ func TestConfigsScanAndClean(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	old := time.Now().Add(-400 * 24 * time.Hour)
+	for _, p := range []string{"goneapp/settings.yaml", "goneapp"} {
+		if err := os.Chtimes(filepath.Join(cfg, p), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
 	writeConfig(t, cfgHome, "configs: {roots: ["+cfg+"]}\n")
 	r := runArgs(t, "configs", "-r", "-l")
 	if r.e != nil || !strings.Contains(r.out, "config.syntax") || !strings.Contains(r.out, "config.orphaned") {
@@ -43,10 +50,15 @@ func TestConfigsScanAndClean(t *testing.T) {
 		t.Errorf("--orphans:\n%s", r.out)
 	}
 	r = runArgs(t, "configs", "clean", "-N")
+	if r.e != nil || strings.Contains(r.out, "gio trash") || !strings.Contains(r.err, "1 more match no program") {
+		t.Fatalf("a weak match is only planned when named: %v\n%s\n%s", r.e, r.out, r.err)
+	}
+	gone := filepath.Join(cfg, "goneapp")
+	r = runArgs(t, "configs", "clean", "-N", gone)
 	if r.e != nil || !strings.Contains(r.out, "gio trash -- "+filepath.Join(cfg, "goneapp")) || strings.Contains(r.out, "kept") {
 		t.Fatalf("plan: %v\n%s", r.e, r.out)
 	}
-	r = runArgs(t, "configs", "clean", "-y")
+	r = runArgs(t, "configs", "clean", "-y", gone)
 	if r.e != nil || !strings.Contains(r.out, "1 updated, 0 failed") {
 		t.Fatalf("clean: %v\n%s\n%s", r.e, r.out, r.err)
 	}
