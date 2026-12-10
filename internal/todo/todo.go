@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/njhoffman/audit/internal/finding"
+	"github.com/njhoffman/audit/internal/plain"
 )
 
 // Priority orders tasks.
@@ -335,7 +336,9 @@ func Locations(t Todo) []Location {
 	return out
 }
 
-func titleFor(f finding.Finding) string {
+func titleFor(f finding.Finding) string { return plain.Line(title(f)) }
+
+func title(f finding.Finding) string {
 	switch {
 	case f.Subject == "":
 		return f.Message

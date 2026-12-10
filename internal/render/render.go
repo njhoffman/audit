@@ -68,7 +68,7 @@ func DetectProfile(w io.Writer) colorprofile.Profile {
 // written. Strings the Printer returns instead are not reduced: Bubble Tea
 // does that for the dashboard.
 func NewProfile(w io.Writer, profile colorprofile.Profile, width int) *Printer {
-	return &Printer{w: &colorprofile.Writer{Forward: w, Profile: profile}, profile: profile, Width: width, Now: time.Now}
+	return &Printer{w: safeWriter{&colorprofile.Writer{Forward: w, Profile: profile}}, profile: profile, Width: width, Now: time.Now}
 }
 
 func (p *Printer) printf(format string, a ...any) { _, _ = fmt.Fprintf(p.w, format, a...) }

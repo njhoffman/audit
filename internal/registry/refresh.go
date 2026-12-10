@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/njhoffman/audit/internal/packages"
+	"github.com/njhoffman/audit/internal/plain"
 )
 
 // Looker answers registry lookups; *Client is the real one.
@@ -131,12 +132,14 @@ func merge(p packages.Package, prev *packages.Meta, m packages.Meta, described b
 		m.Error, m.CheckedAt = err.Error(), now
 		return m
 	}
+	m.Latest, m.Deprecated, m.Description = plain.Line(m.Latest), plain.Line(m.Deprecated), plain.Line(m.Description)
+	m.Homepage, m.Repo, m.License, m.Keywords = plain.Line(m.Homepage), plain.Line(m.Repo), plain.Line(m.License), plain.Lines(m.Keywords)
 	m.Manager, m.ID, m.Registry, m.Installed, m.CheckedAt, m.Error = p.Manager, p.ID(), p.Registry(), p.Version, now, ""
 	if described {
 		m.DescribedAt = now
 	} else if prev != nil {
 		m.Description, m.Homepage, m.License, m.Keywords = prev.Description, prev.Homepage, prev.License, prev.Keywords
-		m.Archived, m.DescribedAt = prev.Archived, prev.DescribedAt
+		m.Archived, m.DescribedAt, m.PushedAt = prev.Archived, prev.DescribedAt, prev.PushedAt
 		if m.Repo == "" {
 			m.Repo = prev.Repo
 		}
