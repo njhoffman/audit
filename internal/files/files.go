@@ -32,7 +32,8 @@ type Options struct {
 	// LargeMB, DupMinMB, CacheMinMB, BuildMinMB, OrphanMinMB and
 	// DownloadsMinMB are the size thresholds of each check.
 	LargeMB, DupMinMB, CacheMinMB, BuildMinMB, OrphanMinMB, DownloadsMinMB int64
-	// StaleAfter is how long a build directory goes unchanged before it is
+	// StaleAfter is how long a build directory's project goes untouched
+	// before it is
 	// reclaimable; OldDownloads the same for downloads.
 	StaleAfter, OldDownloads time.Duration
 	// HashLimit bounds the bytes read to confirm duplicates.
@@ -48,7 +49,8 @@ type Cache struct {
 	Name  string `json:"name"`
 	Path  string `json:"path,omitempty"`
 	Bytes int64  `json:"bytes"`
-	// Command clears it; empty means move Path to the trash.
+	// Command clears it; empty means delete Path, or trash it when it is
+	// not known to be rebuilt (Regenerable).
 	Command []string `json:"command,omitempty"`
 	// Root marks commands that need sudo.
 	Root bool `json:"root,omitempty"`
@@ -148,8 +150,15 @@ func Scan(ctx context.Context, o Options, rep progress.Reporter) (*Data, []findi
 			d.Big = append(d.Big, f)
 		}
 	}
+	rep.Phase("checking build directories", 0)
+	running := findRunning(home)
 	for _, b := range t.Build {
-		if b.Bytes >= o.BuildMinMB*mb && o.Now.Sub(b.ModTime) >= o.StaleAfter && !nested(b.Path, t.Build) && ProjectDir(b.Path, home) {
+		idleSince := o.Now.Add(-o.StaleAfter)
+		if b.Bytes < o.BuildMinMB*mb || b.ModTime.After(idleSince) || nested(b.Path, t.Build) || !ProjectDir(b.Path, home) ||
+			running.uses(b.Path) != "" {
+			continue
+		}
+		if b.ModTime = lastUsed(ctx, b, idleSince); !b.ModTime.After(idleSince) {
 			d.Build = append(d.Build, b)
 		}
 	}

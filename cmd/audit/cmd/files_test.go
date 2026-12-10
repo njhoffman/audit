@@ -25,7 +25,7 @@ func TestFilesScan(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, p := range []string{"Downloads/old.iso", "proj/node_modules"} {
+	for _, p := range []string{"Downloads/old.iso", "proj/package.json", "proj/node_modules"} {
 		if err := os.Chtimes(filepath.Join(home, p), old, old); err != nil {
 			t.Fatal(err)
 		}
@@ -66,6 +66,9 @@ func TestFilesClean(t *testing.T) {
 		if err := os.WriteFile(full, make([]byte, size), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Chtimes(filepath.Join(home, "proj/package.json"), old, old); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.Chtimes(nm, old, old); err != nil {
 		t.Fatal(err)

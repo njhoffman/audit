@@ -18,6 +18,7 @@ func TestPlanClean(t *testing.T) {
 		put(t, filepath.Join(p, "x"), 10, time.Time{})
 		return p
 	}
+	known := mk(".cache/nvidia")
 	nm, cache, orphan := mk("proj/node_modules"), mk(".cache/big"), mk(".local/share/gone")
 	dl := filepath.Join(home, "Downloads/old.iso")
 	put(t, dl, 10, time.Time{})
@@ -29,6 +30,8 @@ func TestPlanClean(t *testing.T) {
 			{Name: "uv", Path: filepath.Join(home, ".cache/uv"), Bytes: 500 * mb, Command: []string{"uv", "cache", "clean"}},
 			{Name: "apt archives", Path: "/var/cache/apt/archives", Bytes: 300 * mb, Command: []string{"apt-get", "clean"}, Root: true},
 			{Name: "~/.cache/big", Path: cache, Bytes: 400 * mb},
+			{Name: "~/.cache/nvidia", Path: known, Bytes: 400 * mb},
+			{Name: "docker", Bytes: 400 * mb, Command: []string{"docker", "system", "prune", "-f"}}, // an older scan's
 			{Name: "tiny", Path: cache, Bytes: 1},
 		},
 		Build:     []BuildDir{{Path: nm, Bytes: 100 * mb}, {Path: filepath.Join(home, "gone/node_modules"), Bytes: 1}},
@@ -49,7 +52,7 @@ func TestPlanClean(t *testing.T) {
 	want := map[string]string{
 		"cache /.cache/uv":              "uv cache clean",
 		"cache /var/cache/apt/archives": "sudo -n apt-get clean",
-		"cache /.cache/big":             "rm -rf -- " + cache,
+		"cache /.cache/nvidia":          "rm -rf -- " + known,
 		"build /proj/node_modules":      "rm -rf -- " + nm,
 		"build /gone/node_modules":      "skip: gone, or outside files.roots",
 	}
@@ -64,6 +67,7 @@ func TestPlanClean(t *testing.T) {
 		byCat[it.Manager] = append(byCat[it.Manager], strings.Join(it.Command, " "))
 	}
 	if !reflect.DeepEqual(byCat[CatDuplicates], []string{"gio trash -- " + b}) || byCat[CatTrash][0] != "gio trash --empty" ||
+		!reflect.DeepEqual(byCat[CatAppCache], []string{"gio trash -- " + cache}) ||
 		byCat[CatOrphaned][0] != "gio trash -- "+orphan || byCat[CatDownloads][0] != "gio trash -- "+dl {
 		t.Errorf("user files go to the trash, the first duplicate stays: %v", byCat)
 	}

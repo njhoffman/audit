@@ -31,9 +31,11 @@ type File struct {
 
 // BuildDir is a dependency or build output directory inside a project.
 type BuildDir struct {
-	Path    string    `json:"path"`
-	Kind    string    `json:"kind"`
-	Bytes   int64     `json:"bytes"`
+	Path  string `json:"path"`
+	Kind  string `json:"kind"`
+	Bytes int64  `json:"bytes"`
+	// ModTime is the directory's own after Walk; Scan replaces it with the
+	// last activity of the project.
 	ModTime time.Time `json:"mod_time"`
 }
 
@@ -277,7 +279,7 @@ func (w *walker) dir(ctx context.Context, path string, depth int, dev uint64, se
 }
 
 func (w *walker) file(f File, name string) {
-	core := coreRe(name) && f.Bytes > 1<<20
+	core := coreRe(name) && f.Bytes > 1<<20 && isCore(f.Path)
 	if !core && (f.Bytes < w.o.DupMin || w.o.DupMin <= 0) && (w.o.BigFiles == 0 || f.Bytes <= w.minBig.Load()) {
 		return
 	}

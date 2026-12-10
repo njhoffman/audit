@@ -126,18 +126,21 @@ func caches(ctx context.Context, o Options, t *Tree) []Cache {
 	}
 	if env.Which("docker") != "" {
 		r := env.Run(ctx, "docker", []string{"system", "df", "--format", "{{json .}}"}, exec.Options{Timeout: 30 * time.Second})
+		// Only the build cache: audit containers clean has the stopped
+		// containers and images, with their ages and ignore rules.
 		var total int64
 		for _, line := range strings.Split(strings.TrimSpace(r.Stdout), "\n") {
 			var row struct {
+				Type        string `json:"Type"`
 				Reclaimable string `json:"Reclaimable"`
 			}
-			if json.Unmarshal([]byte(line), &row) == nil {
+			if json.Unmarshal([]byte(line), &row) == nil && row.Type == "Build Cache" {
 				total += parseDockerSize(row.Reclaimable)
 			}
 		}
 		if r.OK() && total > 0 {
-			out = append(out, Cache{Name: "docker (unused images, containers, build cache)", Bytes: total,
-				Command: []string{"docker", "system", "prune", "-f"}})
+			out = append(out, Cache{Name: "docker build cache", Bytes: total,
+				Command: []string{"docker", "builder", "prune", "-f"}})
 		}
 	}
 	cacheDir := filepath.Join(env.Home, ".cache")
@@ -193,8 +196,12 @@ func Checks(d *Data, o Options) []finding.Finding {
 		if subject == "" {
 			subject = c.Name
 		}
-		out = append(out, f("cache", finding.Info, subject, fmt.Sprintf("%s cache takes %s", c.Name, Human(c.Bytes)), nil,
-			group("cache", "Clear large caches", clean)))
+		g := group("cache", "Clear large caches", clean)
+		if len(c.Command) == 0 && !Regenerable(c.Path, home) {
+			g = group("appcache", "Review large caches of other programs",
+				clean+" -C appcache moves them to the trash; they may hold downloads that are not rebuilt")
+		}
+		out = append(out, f("cache", finding.Info, subject, fmt.Sprintf("%s cache takes %s", c.Name, Human(c.Bytes)), nil, g))
 	}
 	for _, b := range d.Build {
 		out = append(out, f("build", finding.Info, b.Path, fmt.Sprintf("%s (%s, %s) unchanged since %s", shortHome(b.Path, home), b.Kind,

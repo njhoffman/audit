@@ -1,6 +1,7 @@
 package files
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -8,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/njhoffman/audit/internal/packages"
 )
@@ -19,6 +19,7 @@ const KindClean = "clean"
 // Cleanup categories.
 const (
 	CatCache      = "cache"
+	CatAppCache   = "appcache"
 	CatBuild      = "build"
 	CatCores      = "cores"
 	CatOrphaned   = "orphaned"
@@ -31,7 +32,7 @@ const (
 // planned without --categories: regenerable or junk, never the user's own
 // data.
 var (
-	Categories        = []string{CatCache, CatBuild, CatCores, CatOrphaned, CatDownloads, CatDuplicates, CatTrash}
+	Categories        = []string{CatCache, CatBuild, CatCores, CatAppCache, CatOrphaned, CatDownloads, CatDuplicates, CatTrash}
 	DefaultCategories = []string{CatCache, CatBuild, CatCores}
 )
 
@@ -81,18 +82,18 @@ func (o CleanOptions) Safe(p string) bool {
 	return false
 }
 
-// changedSince reports why the directory at p no longer looks like the scan
-// saw it, "" when it does: a build directory whose mtime moved has had
-// entries added or removed (a new install or build) and is in use again.
-func changedSince(p string, scanned time.Time) string {
-	if scanned.IsZero() {
+// changedSince reports why the build directory b is no longer idle as the
+// scan saw it, "" when it is: its project shows activity later than the scan
+// recorded.
+func changedSince(b BuildDir) string {
+	if b.ModTime.IsZero() {
 		return ""
 	}
-	info, err := os.Lstat(p)
-	if err != nil {
-		return ""
+	now := b
+	if info, err := os.Lstat(b.Path); err == nil {
+		now.ModTime = info.ModTime()
 	}
-	if info.ModTime().After(scanned) {
+	if lastUsed(context.Background(), now, b.ModTime).After(b.ModTime) {
 		return "changed since the scan (in use again); rescan to include it"
 	}
 	return ""
@@ -157,9 +158,9 @@ func item(cat, target string, bytes int64, argv ...string) packages.Planned {
 }
 
 // PlanClean plans the cleanup of a files run. Caches with a cleaner run it
-// (with sudo -n for system ones); other caches, build directories and core
+// (with sudo -n for system ones); other known caches, idle build directories and core
 // dumps are deleted, since moving them to the trash on the same disk frees
-// nothing; the user's own files (orphaned data, old downloads, extra copies
+// nothing; the user's own files (caches of other programs, orphaned data, old downloads, extra copies
 // of duplicates) go to the trash; the trash category empties it. Targets
 // that vanished or fall outside the roots are skipped with the reason.
 func PlanClean(d Data, o CleanOptions) packages.Plan {
@@ -193,7 +194,7 @@ func PlanClean(d Data, o CleanOptions) packages.Plan {
 		it.Latest = "emptied"
 		plan.Items = append(plan.Items, it)
 	}
-	if o.wants(CatCache) {
+	if o.wants(CatCache) || o.wants(CatAppCache) {
 		for _, c := range d.Caches {
 			if c.Bytes < o.CacheMinMB*mb {
 				continue
@@ -201,6 +202,9 @@ func PlanClean(d Data, o CleanOptions) packages.Plan {
 			target := c.Path
 			if target == "" {
 				target = c.Name
+			}
+			if other := len(c.Command) == 0 && !Regenerable(c.Path, o.Home); !other && !o.wants(CatCache) {
+				continue
 			}
 			switch {
 			case len(c.Command) > 0:
@@ -211,26 +215,40 @@ func PlanClean(d Data, o CleanOptions) packages.Plan {
 				if c.Root {
 					argv = append([]string{"sudo", "-n"}, argv...)
 				}
+				if strings.Join(argv, " ") == "docker system prune -f" {
+					continue // saved by audit 0.72 or older: it deletes containers too
+				}
 				it := item(CatCache, target, c.Bytes, argv...)
 				it.Latest = "cleared by " + c.Command[0]
 				plan.Items = append(plan.Items, it)
+			case !Regenerable(c.Path, o.Home):
+				if o.wants(CatAppCache) {
+					trash(CatAppCache, c.Path, c.Bytes)
+				}
 			default:
 				del(CatCache, c.Path, c.Bytes)
 			}
 		}
 	}
 	if o.wants(CatBuild) {
+		running := findRunning(o.Home)
 		for _, b := range d.Build {
 			n := len(plan.Items)
 			del(CatBuild, b.Path, b.Bytes)
 			if len(plan.Items) > n && plan.Items[n].Skip == "" {
-				plan.Items[n].Skip = changedSince(b.Path, b.ModTime)
+				if plan.Items[n].Skip = running.uses(b.Path); plan.Items[n].Skip == "" {
+					plan.Items[n].Skip = changedSince(b)
+				}
 			}
 		}
 	}
 	if o.wants(CatCores) {
 		for _, c := range d.Cores {
+			n := len(plan.Items)
 			del(CatCores, c.Path, c.Bytes)
+			if len(plan.Items) > n && plan.Items[n].Skip == "" && !isCore(c.Path) {
+				plan.Items[n].Skip = "not a core dump"
+			}
 		}
 	}
 	if o.wants(CatOrphaned) {

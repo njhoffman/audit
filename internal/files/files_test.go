@@ -52,13 +52,29 @@ func touchDir(t *testing.T, p string, mod time.Time) {
 	}
 }
 
+// core writes a file that starts like a core dump.
+func core(t *testing.T, p string, size int) {
+	t.Helper()
+	put(t, p, size, time.Time{})
+	f, err := os.OpenFile(p, os.O_WRONLY, 0) // #nosec G304 -- test file
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteAt([]byte("\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x04\x00"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // fixture builds a home with one of every candidate.
 func fixture(t *testing.T) (string, time.Time) {
 	t.Helper()
 	home := t.TempDir()
 	now := time.Date(2026, 10, 19, 0, 0, 0, 0, time.UTC)
 	old := now.Add(-400 * 24 * time.Hour)
-	put(t, filepath.Join(home, "proj/package.json"), 10, time.Time{})
+	put(t, filepath.Join(home, "proj/package.json"), 10, old)
 	put(t, filepath.Join(home, "proj/node_modules/dep/index.js"), 300_000, time.Time{})
 	touchDir(t, filepath.Join(home, "proj/node_modules"), old)
 	put(t, filepath.Join(home, ".local/share/nvim/mason/lsp/package.json"), 10, time.Time{})
@@ -73,7 +89,8 @@ func fixture(t *testing.T) (string, time.Time) {
 	copyFile(t, filepath.Join(home, "repo/big.bin"), filepath.Join(home, "repo/big-copy.bin"))
 	put(t, filepath.Join(home, ".local/share/goneapp/blob"), 200_000, time.Time{})
 	put(t, filepath.Join(home, ".local/share/Trash/files/x"), 10, time.Time{})
-	put(t, filepath.Join(home, "crash/core.1234"), 1_200_000, time.Time{})
+	core(t, filepath.Join(home, "crash/core.1234"), 1_200_000)
+	put(t, filepath.Join(home, "src/core"), 1_100_000, time.Time{}) // just a file of that name
 	if err := os.MkdirAll(filepath.Join(home, "empty/a"), 0o750); err != nil {
 		t.Fatal(err)
 	}

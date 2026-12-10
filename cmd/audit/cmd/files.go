@@ -66,11 +66,15 @@ first for fresh ones). Categories (--categories, default cache,build,cores):
 
   cache       caches with a cleaner run it (uv cache clean, go clean -cache,
               pnpm store prune, sudo apt-get clean, sudo journalctl
-              --vacuum-size=500M, sudo snap remove --revision, docker system
-              prune); other caches are deleted
-  build       idle projects' node_modules, target, .venv... deleted; they are
+              --vacuum-size=500M, sudo snap remove --revision, docker
+              builder prune); other caches known to be rebuilt are deleted
+  build       idle projects' node_modules, target, .venv... deleted (idle
+              means no file of the project changed and nothing runs from
+              it for files.stale_after); they are
               rebuilt on demand
   cores       core dumps, deleted
+  appcache    large ~/.cache directories of other programs, which may hold
+              downloaded models or history, moved to the trash
   orphaned    data of programs that look uninstalled, moved to the trash
   downloads   old downloads, moved to the trash
   duplicates  every copy but the first (in sorted order), moved to the trash
