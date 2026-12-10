@@ -114,3 +114,16 @@ func TestRunChecks(t *testing.T) {
 		t.Errorf("defaults not applied: %+v", fs[2])
 	}
 }
+
+func TestTipsAreNotCounted(t *testing.T) {
+	tip := Finding{Command: "c", Check: "tip.x", Severity: Info, Kind: Tip}
+	if n := Count([]Finding{tip, {Severity: Info}}).Total(); n != 1 {
+		t.Errorf("%d", n)
+	}
+	if d := Diff(nil, []Finding{tip}); !d.Empty() {
+		t.Errorf("%+v", d)
+	}
+	if d := Diff([]Finding{tip}, nil); !d.Empty() {
+		t.Errorf("%+v", d)
+	}
+}

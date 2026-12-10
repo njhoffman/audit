@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/packages"
@@ -47,6 +48,41 @@ type Summary struct {
 	// Packages counts the latest packages run's inventory per manager, so a
 	// widget need not read packages.json; omitted when packages never ran.
 	Packages map[string]ManagerSummary `json:"packages,omitempty"`
+	// AIUsage is how much of the AI provider's usage windows was spent;
+	// omitted when unknown.
+	AIUsage *AIUsage `json:"ai_usage,omitempty"`
+}
+
+// AIUsage is the last reading of the AI provider's usage windows.
+type AIUsage struct {
+	Provider string    `json:"provider"`
+	ReadAt   time.Time `json:"read_at"`
+	// LimitPercent is ai.usage_limit, 0 for none.
+	LimitPercent float64    `json:"limit_percent"`
+	Windows      []AIWindow `json:"windows"`
+}
+
+// AIWindow is one usage window. Once ResetsAt has passed, UsedPercent no
+// longer holds.
+type AIWindow struct {
+	Name        string    `json:"name"`
+	UsedPercent float64   `json:"used_percent"`
+	ResetsAt    time.Time `json:"resets_at,omitzero"`
+}
+
+func usage(r *aiusage.Reading, limit float64) *AIUsage {
+	if r == nil {
+		return nil
+	}
+	u := &AIUsage{Provider: r.Provider, ReadAt: r.At.UTC(), LimitPercent: limit, Windows: []AIWindow{}}
+	for _, w := range r.Windows {
+		x := AIWindow{Name: w.Name, UsedPercent: w.Used}
+		if !w.ResetsAt.IsZero() {
+			x.ResetsAt = w.ResetsAt.UTC()
+		}
+		u.Windows = append(u.Windows, x)
+	}
+	return u
 }
 
 // ManagerSummary is one package manager's counts in summary.json.
@@ -160,6 +196,10 @@ type Input struct {
 	Repos any
 	// Files is the files data added to files.json.
 	Files any
+	// Usage is the AI usage reading, nil when unknown, and UsageLimit the
+	// percent at which automatic reviews stop.
+	Usage      *aiusage.Reading
+	UsageLimit float64
 }
 
 // Build turns in into the export files, by file name.
@@ -170,7 +210,8 @@ func Build(in Input) map[string]any {
 	for _, t := range in.Todos {
 		byCmd[t.Command] = append(byCmd[t.Command], t)
 	}
-	sum := Summary{Header: h, Commands: []Command{}, OpenTasks: openCounts(in.Todos)}
+	sum := Summary{Header: h, Commands: []Command{}, OpenTasks: openCounts(in.Todos),
+		AIUsage: usage(in.Usage, in.UsageLimit)}
 	for _, c := range in.Commands {
 		th := in.Thresholds[c]
 		row := Command{Command: c, Freshness: "none", StaleAfterSeconds: int64(th.Warn.Seconds()),

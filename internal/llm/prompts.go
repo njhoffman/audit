@@ -67,14 +67,17 @@ func capFindings(fs []finding.Finding, maxDetails int) []promptFinding {
 	if maxDetails <= 0 {
 		maxDetails = DefaultMaxDetails
 	}
-	out := make([]promptFinding, len(fs))
-	for i, f := range fs {
+	out := make([]promptFinding, 0, len(fs))
+	for _, f := range fs {
+		if f.IsTip() {
+			continue
+		}
 		details := f.Details
 		if len(details) > maxDetails {
 			details = append(append([]string{}, details[:maxDetails]...), fmt.Sprintf("(%d more)", len(f.Details)-maxDetails))
 		}
-		out[i] = promptFinding{Check: f.Check, Severity: f.Severity, Kind: f.Kind, Subject: f.Subject,
-			Message: f.Message, Hint: f.Hint, Details: details}
+		out = append(out, promptFinding{Check: f.Check, Severity: f.Severity, Kind: f.Kind, Subject: f.Subject,
+			Message: f.Message, Hint: f.Hint, Details: details})
 	}
 	return out
 }

@@ -62,6 +62,9 @@ type Kind string
 const (
 	Issue      Kind = "issue"
 	Suggestion Kind = "suggestion"
+	// Tip is advice that answers no problem. Reports show tips in their own
+	// section; they are not counted and make no tasks.
+	Tip Kind = "tip"
 )
 
 // Finding is one result of a check.
@@ -101,6 +104,9 @@ func (f Finding) Key() string {
 // IsSuggestion reports whether the finding is an improvement idea.
 func (f Finding) IsSuggestion() bool { return f.Kind == Suggestion }
 
+// IsTip reports whether the finding is advice that answers no problem.
+func (f Finding) IsTip() bool { return f.Kind == Tip }
+
 // Sort orders findings by severity (most serious first), then check, then subject.
 func Sort(fs []Finding) {
 	sort.SliceStable(fs, func(i, j int) bool {
@@ -118,11 +124,13 @@ func Sort(fs []Finding) {
 // Counts tallies findings by severity.
 type Counts map[Severity]int
 
-// Count tallies fs by severity.
+// Count tallies fs by severity, leaving out tips.
 func Count(fs []Finding) Counts {
 	c := Counts{}
 	for _, f := range fs {
-		c[f.Severity]++
+		if !f.IsTip() {
+			c[f.Severity]++
+		}
 	}
 	return c
 }

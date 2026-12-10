@@ -109,3 +109,11 @@ func TestFzfActionsScreens(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalize(t *testing.T) {
+	m := Map{PageDown: {"f", "space"}}
+	Normalize(m)
+	if m[PageDown][1] != " " {
+		t.Errorf("%q", m[PageDown])
+	}
+}

@@ -63,7 +63,7 @@ func (f *scanFlags) register(c *cobra.Command) {
 	fl.BoolVarP(&f.open, "open", "o", false, "write the HTML report and open it")
 	fl.BoolVarP(&f.ai, "ai", "a", false, "add an AI review through the AI CLI (ai.provider; cached per result set)")
 	fl.BoolVarP(&f.aiRefresh, "ai-refresh", "A", false, "like --ai, but ask again instead of using the cache")
-	fl.StringVarP(&f.level, "level", "L", "", "AI analysis level: brief, standard or deep (default from config)")
+	fl.VarP((*levelValue)(&f.level), "level", "L", "AI analysis level: brief, standard or deep (default from config)")
 	fl.StringVarP(&f.minSeverity, "min-severity", "m", "", "hide findings below this severity (critical, error, warning, notice, info)")
 	fl.StringVarP(&f.check, "check", "k", "", "show only findings whose check id starts with this prefix")
 	fl.BoolVarP(&f.diff, "diff", "w", false, "show what changed since the previous run: findings added, resolved and changed in severity (no scan unless --rescan)")
@@ -147,6 +147,9 @@ func (a *app) runScan(ctx context.Context, s core.Scanner, f *scanFlags, view vi
 	if err != nil {
 		return err
 	}
+	if f.level != "" && !f.ai && !f.aiRefresh {
+		return errors.New("--level (-L) sets how deep an AI review goes; add --ai or --ai-refresh")
+	}
 	res, err := a.engine.Resolve(ctx, s, f.mode(), a.progress(!f.json))
 	if errors.Is(err, core.ErrNoSavedRun) {
 		return fmt.Errorf("%w; run `%s` first", err, core.RescanHint(s.Command(), s.Scope()))
@@ -199,6 +202,8 @@ func (a *app) runScan(ctx context.Context, s core.Scanner, f *scanFlags, view vi
 		return a.printDiff(ctx, r, flt, f.json)
 	}
 	if f.json {
+		shown := *r
+		shown.Findings = flt.Apply(r.Findings)
 		var extra any
 		if f.jsonExtra != nil {
 			if extra, err = f.jsonExtra(ctx, r); err != nil {
@@ -209,7 +214,7 @@ func (a *app) runScan(ctx context.Context, s core.Scanner, f *scanFlags, view vi
 			Saved    bool     `json:"saved"`
 			Run      *run.Run `json:"run"`
 			Packages any      `json:"packages,omitempty"`
-		}{res.Saved, r, extra})
+		}{res.Saved, &shown, extra})
 	}
 	p := a.printer()
 	o := render.ReportOptions{Thresholds: a.cfg.Stale.For(r.Command), Saved: res.Saved, Filter: flt,

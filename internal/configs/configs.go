@@ -337,6 +337,7 @@ func Scan(ctx context.Context, o Options, rep progress.Reporter) (*Data, []findi
 		}
 		rep.Step(v.name)
 	}
+	out = append(out, gitTip(ctx, o.Env)...)
 	rep.Phase("matching configs to programs", 0)
 	d.Entries = entries(ctx, o)
 	for _, e := range d.Entries {

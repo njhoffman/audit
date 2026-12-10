@@ -49,6 +49,9 @@ ended; audit schedule remove disables it and deletes both files.`,
 					rows = append(rows, []string{kv[0], kv[1]})
 				}
 			}
+			if st.Outdated {
+				rows = append(rows, []string{"outdated", "the units differ from the settings; run audit schedule install again"})
+			}
 			a.printer().Table([]string{"TIMER", "STATE"}, rows)
 			return nil
 		},
@@ -158,7 +161,9 @@ func newScheduleRemoveCmd(a *app) *cobra.Command {
 
 // scheduleState is what audit schedule reports.
 type scheduleState struct {
-	Installed bool   `json:"installed"`
+	Installed bool `json:"installed"`
+	// Outdated means the units differ from what install would write now.
+	Outdated  bool   `json:"outdated"`
 	Dir       string `json:"dir"`
 	ExecStart string `json:"exec_start,omitempty"`
 	Enabled   string `json:"enabled,omitempty"`
@@ -171,10 +176,14 @@ type scheduleState struct {
 func (a *app) scheduleStatus(ctx context.Context) scheduleState {
 	st := scheduleState{Dir: a.unitDir()}
 	svc, err := os.ReadFile(filepath.Join(st.Dir, schedule.Service)) // #nosec G304 -- our own unit file
-	if _, terr := os.Stat(filepath.Join(st.Dir, schedule.Timer)); err != nil || terr != nil {
+	tmr, terr := os.ReadFile(filepath.Join(st.Dir, schedule.Timer))  // #nosec G304 -- our own unit file
+	if err != nil || terr != nil {
 		return st
 	}
 	st.Installed = true
+	if o, err := a.scheduleOptions(); err == nil {
+		st.Outdated = schedule.Outdated(o, string(svc), string(tmr))
+	}
 	for _, line := range strings.Split(string(svc), "\n") {
 		if v, ok := strings.CutPrefix(line, "ExecStart="); ok {
 			st.ExecStart = v

@@ -87,7 +87,7 @@ func TestTasksArgs(t *testing.T) {
 }
 
 func TestDashboardArgs(t *testing.T) {
-	args := testInterface().DashboardArgs()
+	args := testInterface().DashboardArgs("")
 	if !strings.Contains(bindFor(args, "alt-r"), "'rescan' {1}") || !strings.Contains(bindFor(args, "alt-t"), `'todo' '--fzf'`) {
 		t.Errorf("dashboard binds: %q", args)
 	}
@@ -169,5 +169,18 @@ func TestDashboardLines(t *testing.T) {
 	if len(lines) != 2 || strings.Fields(lines[0])[0] != "system" || !strings.Contains(lines[0], "1h") ||
 		!strings.Contains(lines[0], "2 err") || !strings.Contains(lines[1], "never") {
 		t.Errorf("%q", lines)
+	}
+}
+
+func TestNewFilterAndNote(t *testing.T) {
+	if f := DecodeFilter(Filter{New: true, Priorities: []todo.Priority{todo.High}}.Encode()); !f.New || len(f.Priorities) != 1 {
+		t.Errorf("%+v", f)
+	}
+	if f := DecodeFilter(Filter{}.Encode()); f.New {
+		t.Error("not asked for")
+	}
+	args := strings.Join(testInterface().DashboardArgs("AI claude  week 5% used"), "\x00")
+	if !strings.Contains(args, "--header\x00AI claude  week 5% used\n") {
+		t.Errorf("%q", args)
 	}
 }

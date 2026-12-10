@@ -85,3 +85,19 @@ WantedBy=timers.target
 // Dir is the systemd user unit directory under configHome
 // ($XDG_CONFIG_HOME, else ~/.config).
 func Dir(configHome string) string { return filepath.Join(configHome, "systemd", "user") }
+
+// Outdated reports whether the installed units differ from those install
+// would write for o, whichever binary they run.
+func Outdated(o Options, service, timer string) bool {
+	want, wantTimer := Units(o)
+	const start = "ExecStart="
+	args := " " + o.Args()[0] + " "
+	for line := range strings.SplitSeq(service, "\n") {
+		if cmd, ok := strings.CutPrefix(line, start); ok {
+			if exe, _, ok := strings.Cut(cmd, args); ok {
+				want = strings.Replace(want, start+quote(o.Exe)+args, start+exe+args, 1)
+			}
+		}
+	}
+	return service != want || timer != wantTimer
+}

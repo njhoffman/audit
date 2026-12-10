@@ -832,6 +832,12 @@ func (c *Config) validate() error {
 	if c.AI.UsageLimit < 0 || c.AI.UsageLimit > 100 {
 		return fmt.Errorf("ai.usage_limit must be 0 (off) to 100, got %g", c.AI.UsageLimit)
 	}
+	if !slices.Contains([]string{"brief", "standard", "deep"}, c.AI.AnalysisLevel) {
+		return fmt.Errorf("ai.analysis_level must be brief, standard or deep, got %q", c.AI.AnalysisLevel)
+	}
+	if c.AI.Timeout <= 0 {
+		return fmt.Errorf("ai.timeout must be more than 0, got %s", c.AI.Timeout)
+	}
 	if c.AI.CacheMaxAge < 0 {
 		return fmt.Errorf("ai.cache_max_age must be 0 (keep all) or more, got %s", c.AI.CacheMaxAge)
 	}
@@ -864,6 +870,7 @@ func (c *Config) validate() error {
 	if c.TUI.Interface != InterfaceTUI && c.TUI.Interface != InterfaceFzf {
 		return fmt.Errorf("tui.interface: %q is not %s or %s", c.TUI.Interface, InterfaceTUI, InterfaceFzf)
 	}
+	keys.Normalize(c.TUI.Keys)
 	if err := keys.Validate(c.TUI.Keys); err != nil {
 		return fmt.Errorf("tui.keys: %w", err)
 	}
@@ -1048,11 +1055,12 @@ tui:
   # Keys per action; an action takes any number of keys, and [] unbinds it.
   # Setting one action keeps the defaults of the rest. A key may serve two
   # actions only when they never share a screen (rescan and reask). ctrl+c
-  # always quits. Key names: letters, enter, esc, backspace, tab, space " ",
+  # always quits. Key names: letters, enter, esc, backspace, tab, space,
   # up, down, left, right, pgup, pgdown, home, end, ctrl+x, alt+x.
   keys:
     quit: [q]
     back: [esc, backspace, h, left]
+    help: ["?"]                    # every key of the current screen
     tasks: [t]                     # dashboard, report, task, explain
     up: [k, up]
     down: [j, down]

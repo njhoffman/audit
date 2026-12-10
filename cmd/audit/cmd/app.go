@@ -224,7 +224,8 @@ func (a *app) close() {
 // export writes the JSON snapshots of the saved results into dir.
 func (a *app) export(ctx context.Context, dir string) error {
 	in := export.Input{Host: a.engine.Host, Now: timeNow(), Commands: core.Commands,
-		Runs: map[string]*run.Run{}, Thresholds: map[string]config.Thresholds{}}
+		Runs: map[string]*run.Run{}, Thresholds: map[string]config.Thresholds{},
+		Usage: a.aiUsage(), UsageLimit: a.cfg.AI.UsageLimit}
 	for _, c := range core.Commands {
 		in.Thresholds[c] = a.cfg.Stale.For(c)
 		r, err := a.engine.Saved(ctx, c, "")

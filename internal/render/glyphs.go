@@ -64,6 +64,7 @@ var NerdGlyphs = Glyphs{
 		"Summary":     "\uf080", // fa-bar_chart
 		"Scan errors": "\uf057", // fa-times_circle
 		"Issues":      "\uf188", // fa-bug
+		"Tips":        "\uf0eb", // fa-lightbulb_o
 		"Suggestions": "\uf0eb", // fa-lightbulb_o
 		"AI review":   "\uf0d0", // fa-magic
 		// summary groups

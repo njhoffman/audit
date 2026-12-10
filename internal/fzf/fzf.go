@@ -128,11 +128,16 @@ func common(prompt, header string) []string {
 }
 
 // DashboardArgs lists the commands with their saved report as the preview.
-func (in Interface) DashboardArgs() []string {
+// note, when set, is a line over the keys.
+func (in Interface) DashboardArgs(note string) []string {
 	reload := act("reload", in.helper("lines", "dashboard"))
-	args := common("audit> ", in.header([][2]string{
+	header := in.header([][2]string{
 		{keys.Open, "report"}, {keys.Rescan, "rescan"}, {keys.RunAction, "action"}, {keys.ShowTasks, "tasks"},
-	}))
+	})
+	if note != "" {
+		header = note + "\n" + header
+	}
+	args := common("audit> ", header)
 	args = append(args, "--preview", in.helper("preview", "report", "{1}"))
 	args = append(args, in.bind(keys.Open, act("execute", in.helper("page", "report", "{1}")))...)
 	args = append(args, in.bind(keys.Rescan, act("execute", in.helper("rescan", "{1}")), reload, "refresh-preview")...)
@@ -212,6 +217,8 @@ func ParsePrompt(p string) State {
 type Filter struct {
 	Priorities []todo.Priority
 	Statuses   []todo.Status
+	// New keeps only tasks new in the last scan.
+	New bool
 }
 
 // Encode is the value of FilterEnv.
@@ -222,6 +229,9 @@ func (f Filter) Encode() string {
 	}
 	for _, s := range f.Statuses {
 		parts = append(parts, "s:"+string(s))
+	}
+	if f.New {
+		parts = append(parts, "new")
 	}
 	return strings.Join(parts, ",")
 }
@@ -235,6 +245,8 @@ func DecodeFilter(v string) Filter {
 			f.Priorities = append(f.Priorities, todo.Priority(val))
 		case "s":
 			f.Statuses = append(f.Statuses, todo.Status(val))
+		case "new":
+			f.New = true
 		}
 	}
 	return f
@@ -244,7 +256,7 @@ func DecodeFilter(v string) Filter {
 // (the field the bindings use), then priority, status, command and title,
 // with home shown as ~.
 func TaskLines(ts []todo.Todo, state State, f Filter, home string, g render.Glyphs) []string {
-	ts = todo.Filter{Command: state.Command, ShowClosed: state.Closed, Priorities: f.Priorities, Statuses: f.Statuses}.Apply(ts)
+	ts = todo.Filter{Command: state.Command, ShowClosed: state.Closed, Priorities: f.Priorities, Statuses: f.Statuses, New: f.New}.Apply(ts)
 	todo.Sort(ts)
 	out := make([]string, 0, len(ts))
 	for _, t := range ts {

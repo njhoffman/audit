@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/njhoffman/audit/internal/render"
 	"github.com/njhoffman/audit/internal/todo"
@@ -87,5 +88,36 @@ func TestCursorShowsWithoutColor(t *testing.T) {
 	key(t, m, "t")
 	if m.screen != screenTodos || !strings.Contains(m.view(), "\x1b[7m") {
 		t.Errorf("tasks: the selected row is in reverse video: %q", m.view())
+	}
+}
+
+func TestKeyOverlay(t *testing.T) {
+	m := start(t, newFake())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	for s := range keyScreens {
+		m.screen = s
+		key(t, m, "?")
+		v := m.view()
+		lines := strings.Split(v, "\n")
+		if !m.showKeys || !strings.Contains(v, "all keys") || !strings.Contains(v, "ctrl+c") || !strings.Contains(lines[len(lines)-1], "any key closes") {
+			t.Errorf("%s:\n%s", keyScreens[s], v)
+		}
+		if len(lines) > 24 {
+			t.Errorf("%s: %d lines", keyScreens[s], len(lines))
+		}
+		for _, l := range lines {
+			if ansi.StringWidth(l) > 80 {
+				t.Errorf("%s: too wide: %q", keyScreens[s], l)
+			}
+		}
+		key(t, m, "q")
+		if m.showKeys || m.screen != s {
+			t.Errorf("%s: any key closes it and does nothing else", keyScreens[s])
+		}
+	}
+	m.screen = screenTodos
+	key(t, m, "?")
+	if !strings.Contains(m.view(), "new") {
+		t.Errorf("the last keys of the task list show:\n%s", m.view())
 	}
 }

@@ -42,6 +42,7 @@
 {{if .Suggestion}}<h3>Suggestions</h3>{{range .Suggestion}}{{template "finding" .}}{{end}}{{end}}
 <p class="empty" id="none" hidden>No findings match the filter.</p>
 {{end}}
+{{if .Tips}}<h2>Tips</h2>{{range .Tips}}{{template "finding" .}}{{end}}{{end}}
 
 {{if .Tags}}
 <h2>Packages</h2>
@@ -66,7 +67,7 @@
 <thead><tr><th>ID</th><th>Priority</th><th>Status</th><th>Title</th><th>Note</th></tr></thead>
 <tbody>{{range .Todos}}<tr{{if .Status.Closed}} class="closed"{{end}}><td>{{.ID}}</td><td class="prio-{{.Priority}}">{{.Priority}}</td><td>{{.Status.Label}}</td><td>{{.Title}}</td><td>{{.Note}}</td></tr>{{end}}</tbody>
 </table></div>
-<p class="meta">Change a status with <code>audit todo &lt;id&gt; --status done</code> or in the dashboard (<code>audit</code>).</p>
+<p class="meta">Change a status with <code>audit todo set &lt;id&gt; done</code> or in the dashboard (<code>audit</code>).</p>
 {{else}}<p class="empty">No tasks for this command.</p>{{end}}
 
 {{if .Analysis}}

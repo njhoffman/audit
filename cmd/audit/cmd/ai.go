@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	osexec "os/exec"
 	"path/filepath"
@@ -44,6 +45,13 @@ func (a *app) aiUsage() *aiusage.Reading {
 
 // readUsage is replaced by tests, which must not see this machine's usage.
 var readUsage = aiusage.Read
+
+// usageLine is that as one line without color, "" when unknown.
+func (a *app) usageLine() string {
+	p := render.New(io.Discard, true, 0)
+	p.Now = timeNow
+	return p.AIUsage(a.aiUsage(), a.cfg.AI.UsageLimit)
+}
 
 // sayUsage prints that before something that uses more of it.
 func (a *app) sayUsage() {
@@ -92,6 +100,20 @@ func (a *app) printAnswer(title string, r *llm.Response) {
 	a.printer().AI(title, r.Model, r.Cached, r.CreatedAt, r.CostUSD, r.Text)
 }
 
+// levelValue is a --level flag, which refuses unknown levels.
+type levelValue string
+
+func (v *levelValue) String() string { return string(*v) }
+func (v *levelValue) Type() string   { return "string" }
+
+func (v *levelValue) Set(s string) error {
+	if !llm.ValidLevel(s) {
+		return fmt.Errorf("unknown level %q (want brief, standard or deep)", s)
+	}
+	*v = levelValue(s)
+	return nil
+}
+
 type aiFlags struct {
 	refresh bool
 	level   string
@@ -101,7 +123,7 @@ type aiFlags struct {
 func addAIFlags(c *cobra.Command, f *aiFlags) {
 	fl := c.Flags()
 	fl.BoolVarP(&f.refresh, "ai-refresh", "A", false, "ask again instead of using the cached answer")
-	fl.StringVarP(&f.level, "level", "L", "", "analysis level: brief, standard or deep (default from config)")
+	fl.VarP((*levelValue)(&f.level), "level", "L", "analysis level: brief, standard or deep (default from config)")
 	fl.BoolVarP(&f.json, "json", "j", false, "print the answer as JSON")
 }
 

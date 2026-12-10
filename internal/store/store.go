@@ -496,8 +496,8 @@ func (s *Store) RunDelta(ctx context.Context, id int64) (added, resolved int, ok
 	if err != nil {
 		return 0, 0, false, err
 	}
-	const only = `SELECT COUNT(*) FROM (SELECT DISTINCT command, check_id, subject FROM findings f WHERE run_id=?
-		AND NOT EXISTS (SELECT 1 FROM findings g WHERE g.run_id=? AND g.command=f.command AND g.check_id=f.check_id AND g.subject=f.subject))`
+	const only = `SELECT COUNT(*) FROM (SELECT DISTINCT command, check_id, subject FROM findings f WHERE run_id=? AND kind<>'tip'
+		AND NOT EXISTS (SELECT 1 FROM findings g WHERE g.run_id=? AND g.command=f.command AND g.check_id=f.check_id AND g.subject=f.subject AND g.kind<>'tip'))`
 	if err = s.db.QueryRowContext(ctx, only, id, prev).Scan(&added); err != nil {
 		return 0, 0, false, err
 	}
@@ -534,7 +534,7 @@ type RunInfo struct {
 func (s *Store) History(ctx context.Context, command string, limit int) ([]RunInfo, error) {
 	q := `SELECT r.id, r.command, r.scope, r.started_at, r.finished_at, r.ignored,
 		COALESCE((SELECT json_group_object(severity, n) FROM
-			(SELECT severity, COUNT(*) AS n FROM findings WHERE run_id=r.id GROUP BY severity)), '{}')
+			(SELECT severity, COUNT(*) AS n FROM findings WHERE run_id=r.id AND kind<>'tip' GROUP BY severity)), '{}')
 		FROM runs r`
 	var args []any
 	if command != "" {

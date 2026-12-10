@@ -355,3 +355,24 @@ func TestHistoryPatternsFromEnv(t *testing.T) {
 		t.Errorf("env patterns: %+v", cfg.ShellHistory.Patterns)
 	}
 }
+
+func TestValidateAI(t *testing.T) {
+	for _, edit := range []func(*Config){
+		func(c *Config) { c.AI.AnalysisLevel = "depe" },
+		func(c *Config) { c.AI.Timeout = 0 },
+	} {
+		cfg, _, err := Load("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit(cfg)
+		if err := cfg.validate(); err == nil || !strings.Contains(err.Error(), "ai.") {
+			t.Errorf("err = %v", err)
+		}
+	}
+	cfg, _, _ := Load("")
+	cfg.TUI.Keys["page_down"] = []string{"space"}
+	if err := cfg.validate(); err != nil || cfg.TUI.Keys["page_down"][0] != " " {
+		t.Errorf("space is the space bar: %v %q", err, cfg.TUI.Keys["page_down"])
+	}
+}

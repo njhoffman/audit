@@ -104,11 +104,14 @@ func (p *Printer) Report(r *run.Run, o ReportOptions) {
 	}
 
 	shown := o.Filter.Apply(r.Findings)
-	var issues, suggestions []finding.Finding
+	var issues, suggestions, tips []finding.Finding
 	for _, f := range shown {
-		if f.IsSuggestion() {
+		switch {
+		case f.IsTip():
+			tips = append(tips, f)
+		case f.IsSuggestion():
 			suggestions = append(suggestions, f)
-		} else {
+		default:
 			issues = append(issues, f)
 		}
 	}
@@ -122,6 +125,10 @@ func (p *Printer) Report(r *run.Run, o ReportOptions) {
 	if len(suggestions) > 0 {
 		p.printf("\n%s\n", p.heading("Suggestions"))
 		p.findings(suggestions)
+	}
+	if len(tips) > 0 {
+		p.printf("\n%s\n", p.heading("Tips"))
+		p.findings(tips)
 	}
 	if r.Analysis != nil && r.Analysis.Text != "" {
 		p.printf("\n%s  %s\n", p.heading("AI review"), p.faint().Render(analysisMeta(r.Analysis, p.Now())))
@@ -390,6 +397,8 @@ func (p *Printer) List(r *run.Run, o ReportOptions) {
 		subject := f.Subject
 		if f.IsSuggestion() {
 			subject = "(suggestion) " + subject
+		} else if f.IsTip() {
+			subject = "(tip) " + subject
 		}
 		rows[i] = []string{string(f.Severity), f.Check, p.tilde(subject), p.tilde(firstLine(f.Message))}
 	}

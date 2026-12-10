@@ -201,6 +201,9 @@ func Derive(fs []finding.Finding) []Todo {
 	var rollOrder []string
 
 	for _, f := range fs {
+		if f.IsTip() {
+			continue
+		}
 		p := PriorityFor(f)
 		if p != "" && f.Group != nil && f.Group.Rollup {
 			k := GroupKey(f.Command, f.Check, f.Group.ID+"."+string(p))

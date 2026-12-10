@@ -41,6 +41,19 @@ func TestSchedule(t *testing.T) {
 	if r.e != nil || !strings.Contains(r.out, "Installed audit.timer (hourly): audit -r -q -O repos -A") || !strings.Contains(r.out, "cost money") {
 		t.Fatalf("install: %v %q", r.e, r.out)
 	}
+	if r := runArgsWith(t, setup, "schedule"); r.e != nil || strings.Contains(r.out, "outdated") {
+		t.Errorf("just installed: %v\n%s", r.e, r.out)
+	}
+	writeConfig(t, cfgHome, "schedule: {calendar: hourly, commands: [repos, files], ai: true}\n")
+	if r := runArgsWith(t, setup, "schedule"); !strings.Contains(r.out, "outdated") {
+		t.Errorf("the settings changed since:\n%s", r.out)
+	}
+	writeConfig(t, cfgHome, "schedule: {calendar: hourly, commands: [repos], ai: true}\n")
+	packages.SelfCommand = "/tmp/dev/audit"
+	if r := runArgsWith(t, setup, "schedule"); strings.Contains(r.out, "outdated") {
+		t.Errorf("another binary asking is not a change:\n%s", r.out)
+	}
+	packages.SelfCommand = "/usr/local/bin/audit"
 	if b, _ := os.ReadFile(filepath.Join(dir, "audit.timer")); !strings.Contains(string(b), "OnCalendar=hourly") { // #nosec G304 -- test file
 		t.Errorf("timer file:\n%s", b)
 	}

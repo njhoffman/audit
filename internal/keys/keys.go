@@ -38,6 +38,7 @@ const Reserved = "ctrl+c"
 const (
 	Quit         = "quit"
 	Back         = "back"
+	Help         = "help"
 	ShowTasks    = "tasks"
 	Up           = "up"
 	Down         = "down"
@@ -84,6 +85,7 @@ type Action struct {
 var Actions = []Action{
 	{Quit, "quit", allScreens, []string{"q"}},
 	{Back, "back", allScreens, []string{"esc", "backspace", "h", "left"}},
+	{Help, "all keys", allScreens, []string{"?"}},
 	{ShowTasks, "tasks", []Screen{Dashboard, Report, Task, Explain}, []string{"t"}},
 	{Up, "up", allScreens, []string{"k", "up"}},
 	{Down, "down", allScreens, []string{"j", "down"}},
@@ -138,6 +140,17 @@ func Lookup(name string) (Action, bool) {
 		}
 	}
 	return Action{}, false
+}
+
+// Normalize spells the space bar as bindings do: " " for "space".
+func Normalize(m Map) {
+	for _, ks := range m {
+		for i, k := range ks {
+			if k == "space" {
+				ks[i] = " "
+			}
+		}
+	}
 }
 
 // Validate reports unknown actions, blank or reserved keys, and a key bound

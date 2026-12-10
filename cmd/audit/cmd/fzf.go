@@ -48,7 +48,7 @@ func runFzfDashboard(ctx context.Context, a *app) error {
 	}
 	a.uiRuns.Store(true)
 	defer a.uiRuns.Store(false)
-	return fzf.Run(ctx, a.fzfInterface().DashboardArgs(), fzf.DashboardLines(rows, timeNow()), nil)
+	return fzf.Run(ctx, a.fzfInterface().DashboardArgs(a.usageLine()), fzf.DashboardLines(rows, timeNow()), nil)
 }
 
 func runFzfTasks(ctx context.Context, a *app, flt todo.Filter) error {
@@ -57,7 +57,7 @@ func runFzfTasks(ctx context.Context, a *app, flt todo.Filter) error {
 		return err
 	}
 	state := fzf.State{Command: flt.Command, Closed: flt.ShowClosed}
-	f := fzf.Filter{Priorities: flt.Priorities, Statuses: flt.Statuses}
+	f := fzf.Filter{Priorities: flt.Priorities, Statuses: flt.Statuses, New: flt.New}
 	a.uiRuns.Store(true)
 	defer a.uiRuns.Store(false)
 	return fzf.Run(ctx, a.fzfInterface().TasksArgs(state, flt.Search), fzf.TaskLines(ts, state, f, a.env.Home, render.GlyphsFor(a.cfg.Display.NerdFonts)),

@@ -154,6 +154,8 @@ type Model struct {
 	now  func() time.Time
 	keys keys.Map
 
+	// showKeys covers the screen with its keys until one is pressed.
+	showKeys bool
 	// askRescan is the command whose rescan waits on a yes or no.
 	askRescan string
 	// askSweep, when set, is the sweep that starts once askRescan is
@@ -701,10 +703,17 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.askRescan != "" {
 		return m.rescanKey(k)
 	}
+	if m.showKeys {
+		m.showKeys = false
+		return m, nil
+	}
 	if m.input != inputNone {
 		return m.inputKey(k)
 	}
 	switch {
+	case m.is(k, keys.Help):
+		m.showKeys = true
+		return m, nil
 	case m.is(k, keys.Quit):
 		return m, tea.Quit
 	case m.is(k, keys.ShowTasks) && m.screen != screenTodos:
@@ -1076,6 +1085,10 @@ func (m *Model) View() tea.View {
 
 func (m *Model) view() string {
 	var b strings.Builder
+	if m.showKeys {
+		b.WriteString(m.keysView() + "\n" + m.statusLine() + "\n" + faintStyle.Render("any key closes"))
+		return fit(b.String(), m.height)
+	}
 	switch m.screen {
 	case screenDashboard:
 		b.WriteString(titleStyle.Render("audit") + faintStyle.Render("  dashboard") + "\n\n")
@@ -1271,28 +1284,28 @@ func (m *Model) help() string {
 	case m.input == inputSearch:
 		return "enter keep  esc clear"
 	case m.screen == screenDashboard:
-		hints = [][]string{{"move", keys.Down, keys.Up}, {"report", keys.Open}, {"rescan", keys.Rescan},
+		hints = [][]string{{"keys", keys.Help}, {"move", keys.Down, keys.Up}, {"report", keys.Open}, {"rescan", keys.Rescan},
 			{"rescan stale", keys.RescanStale}, {"action", keys.RunAction}, {"packages", keys.ShowPackages}, {"fixes", keys.ShowFixes}, {"tasks", keys.ShowTasks}, {"quit", keys.Quit}}
 	case m.screen == screenPackages:
-		hints = [][]string{{"move", keys.Down, keys.Up}, {"mark", keys.Mark}, {"update", keys.Update},
+		hints = [][]string{{"keys", keys.Help}, {"move", keys.Down, keys.Up}, {"mark", keys.Mark}, {"update", keys.Update},
 			{"all/outdated", keys.ToggleAll}, {"back", keys.Back}, {"quit", keys.Quit}}
 	case m.screen == screenReport:
-		hints = [][]string{{"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown},
+		hints = [][]string{{"keys", keys.Help}, {"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown},
 			{"details", keys.Details}, {"rescan", keys.Rescan}}
 		if label, _ := m.b.Action(m.reportCmd); label != "" {
 			hints = append(hints, []string{label, keys.RunAction})
 		}
 		hints = append(hints, [][]string{{"back", keys.Back}, {"tasks", keys.ShowTasks}, {"quit", keys.Quit}}...)
 	case m.screen == screenFixes:
-		hints = [][]string{{"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown}, {"back", keys.Back}, {"quit", keys.Quit}}
+		hints = [][]string{{"keys", keys.Help}, {"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown}, {"back", keys.Back}, {"quit", keys.Quit}}
 	case m.screen == screenExplain:
-		hints = [][]string{{"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown},
+		hints = [][]string{{"keys", keys.Help}, {"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown},
 			{"ask again", keys.Reask}, {"back to tasks", keys.Back}, {"quit", keys.Quit}}
 	case m.screen == screenTask:
-		hints = [][]string{{"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown},
+		hints = [][]string{{"keys", keys.Help}, {"scroll", keys.Down, keys.Up}, {"page", keys.PageUp, keys.PageDown},
 			{"open in editor", keys.Editor}, {"explain", keys.ExplainTask}, {"fix with AI", keys.FixTask}, {"back to tasks", keys.Back}, {"quit", keys.Quit}}
 	default:
-		hints = [][]string{{"move", keys.Down, keys.Up}, {"details", keys.Open}, {"editor", keys.Editor},
+		hints = [][]string{{"keys", keys.Help}, {"move", keys.Down, keys.Up}, {"details", keys.Open}, {"editor", keys.Editor},
 			{"open", keys.StatusOpen}, {"in progress", keys.StatusDoing}, {"done", keys.StatusDone},
 			{"won't do", keys.StatusWontDo}, {"note", keys.Note}, {"explain", keys.ExplainTask}, {"fix", keys.FixTask}, {"find", keys.Search},
 			{"command", keys.CycleCommand}, {"closed", keys.ToggleClosed}, {"new", keys.ToggleNew}, {"back", keys.Back}, {"quit", keys.Quit}}

@@ -246,6 +246,7 @@ func Checks(d *Data, o Options) []finding.Finding {
 		out = append(out, f("core_dumps", finding.Notice, c.Path, fmt.Sprintf("core dump %s (%s)", shortHome(c.Path, home), Human(c.Bytes)), nil,
 			group("core_dumps", "Delete old core dumps", clean)))
 	}
+	out = append(out, cacheTip(d, home)...)
 	finding.Sort(out)
 	return out
 }

@@ -132,7 +132,12 @@ Run without a command in a terminal for the interactive dashboard, or with
 			if err != nil {
 				return err
 			}
-			a.printer().Summary(st)
+			p := a.printer()
+			p.Summary(st)
+			if u := p.AIUsage(a.aiUsage(), a.cfg.AI.UsageLimit); u != "" {
+				p.Line("")
+				p.Line(u)
+			}
 			return nil
 		},
 	}

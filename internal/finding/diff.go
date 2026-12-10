@@ -1,5 +1,7 @@
 package finding
 
+import "slices"
+
 // Delta is what changed between two sets of findings, keyed by Key (command,
 // check and subject, as ignore rules and tasks are).
 type Delta struct {
@@ -23,8 +25,11 @@ type Change struct {
 func (d Delta) Empty() bool { return len(d.Added) == 0 && len(d.Resolved) == 0 && len(d.Changed) == 0 }
 
 // Diff compares older with newer. Each list is sorted like Sort. A key that
-// repeats within one set counts once, as its first finding.
+// repeats within one set counts once, as its first finding. Tips are left
+// out.
 func Diff(older, newer []Finding) Delta {
+	older = slices.DeleteFunc(slices.Clone(older), Finding.IsTip)
+	newer = slices.DeleteFunc(slices.Clone(newer), Finding.IsTip)
 	before := make(map[string]Finding, len(older))
 	for _, f := range older {
 		if _, ok := before[f.Key()]; !ok {

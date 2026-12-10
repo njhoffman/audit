@@ -105,6 +105,7 @@ type reportData struct {
 	Groups     []statGroup
 	Issues     []finding.Finding
 	Suggestion []finding.Finding
+	Tips       []finding.Finding
 	Tables     []Table
 	Tags       []tagCount
 	Todos      []todo.Todo
@@ -154,9 +155,12 @@ func Write(w io.Writer, r *run.Run, o Options) error {
 		g.Stats = append(g.Stats, s)
 	}
 	for _, f := range r.Findings {
-		if f.IsSuggestion() {
+		switch {
+		case f.IsTip():
+			d.Tips = append(d.Tips, f)
+		case f.IsSuggestion():
 			d.Suggestion = append(d.Suggestion, f)
-		} else {
+		default:
 			d.Issues = append(d.Issues, f)
 		}
 	}

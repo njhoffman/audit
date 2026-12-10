@@ -354,6 +354,11 @@ func firstLine(s string) string {
 // Levels are the accepted analysis depths.
 var Levels = []string{"brief", "standard", "deep"}
 
+// ValidLevel reports whether s names an analysis level.
+func ValidLevel(s string) bool {
+	return NormalizeLevel(s) != "standard" || strings.EqualFold(strings.TrimSpace(s), "standard")
+}
+
 // NormalizeLevel maps level spellings to brief, standard or deep.
 func NormalizeLevel(s string) string {
 	switch strings.ToLower(strings.TrimSpace(s)) {

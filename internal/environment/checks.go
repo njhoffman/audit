@@ -77,6 +77,8 @@ var Checks = []finding.Check[*State]{
 	{ID: "shell.fpath_missing", Fn: fpathMissing},
 	{ID: "shell.fpath_duplicate", Fn: fpathDuplicate},
 	{ID: "shell.notty_definitions", Fn: nottyDefinitions},
+	{ID: "tip.lazy_load", Fn: lazyLoad},
+	{ID: "tip.scattered_aliases", Fn: scatteredAliases},
 }
 
 // Analyze runs every environment check.

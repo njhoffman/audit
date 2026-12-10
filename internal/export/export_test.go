@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/packages"
@@ -168,4 +169,21 @@ func keys(m map[string]any) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+func TestBuildUsage(t *testing.T) {
+	in := input()
+	if s := Build(in)[SummaryFile].(Summary); s.AIUsage != nil {
+		t.Errorf("unknown usage is left out: %+v", s.AIUsage)
+	}
+	in.Usage = &aiusage.Reading{Provider: "claude", At: in.Now, Windows: []aiusage.Window{{Name: "week", Used: 12}}}
+	in.UsageLimit = 90
+	u := Build(in)[SummaryFile].(Summary).AIUsage
+	if u == nil || u.Provider != "claude" || u.LimitPercent != 90 || len(u.Windows) != 1 || u.Windows[0].UsedPercent != 12 {
+		t.Errorf("%+v", u)
+	}
+	b, _ := json.Marshal(u)
+	if strings.Contains(string(b), "resets_at") {
+		t.Errorf("an unknown reset is left out: %s", b)
+	}
 }
