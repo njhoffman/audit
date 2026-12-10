@@ -85,6 +85,26 @@ func ParseSS(out string) []Listener {
 	return ls
 }
 
+// ufwConf says whether ufw is on; tests replace it.
+var ufwConf = "/etc/ufw/ufw.conf"
+
+// ufwEnabled reports whether ufw filters anything. Its service is a one-shot
+// unit systemd calls active even while ufw is off, so its own setting
+// decides; without a readable one the service's state stands.
+func ufwEnabled() bool {
+	b, err := os.ReadFile(ufwConf) // #nosec G304 -- ufw's own file
+	if err != nil {
+		return true
+	}
+	on := true
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "ENABLED="); ok {
+			on = strings.EqualFold(strings.Trim(v, `"' `), "yes")
+		}
+	}
+	return on
+}
+
 // Scan implements the system part.
 func Scan(ctx context.Context, o Options) (*scan.Result, error) {
 	started := time.Now()
@@ -100,24 +120,25 @@ func Scan(ctx context.Context, o Options) (*scan.Result, error) {
 		return o.Env.Run(ctx, name, args, exec.Options{Timeout: 15 * time.Second})
 	}
 
+	noFirewall := false
 	fw := []string{"ufw", "firewalld", "nftables"}
 	if r := run("systemctl", append([]string{"is-active"}, fw...)...); r.Code != exec.ExitNotFound {
 		active := ""
 		for i, st := range strings.Fields(r.Stdout) {
-			if st == "active" && i < len(fw) {
+			if st == "active" && i < len(fw) && (fw[i] != "ufw" || ufwEnabled()) {
 				active = fw[i]
 				break
 			}
 		}
 		summary["firewall"] = active
-		if active == "" {
-			add("firewall", scan.SeverityNotice, "firewall", "no firewall service (ufw, firewalld, nftables) is active")
-		}
+		noFirewall = active == ""
 	}
+	exposed := 0
 
 	if r := run("ss", "-Htulnp"); r.OK() {
 		ls := ParseSS(r.Stdout)
-		summary["exposed_ports"] = len(ls)
+		exposed = len(ls)
+		summary["exposed_ports"] = exposed
 		for _, l := range ls {
 			who := l.Process
 			if who == "" {
@@ -131,6 +152,18 @@ func Scan(ctx context.Context, o Options) (*scan.Result, error) {
 				add("listening", scan.SeverityInfo, subject, fmt.Sprintf("%s listens on %s:%d", who, l.Addr, l.Port))
 			}
 		}
+	}
+
+	if noFirewall {
+		sev, detail := scan.SeverityNotice, "no firewall (ufw, firewalld, nftables) is active"
+		if exposed > 0 {
+			sev = scan.SeverityWarning
+			detail += fmt.Sprintf(" and %d port(s) are open to the network", exposed)
+		}
+		if _, err := os.Stat(ufwConf); err == nil {
+			detail += "; ufw is installed but off (sudo ufw enable)"
+		}
+		add("firewall", sev, "firewall", detail)
 	}
 
 	fs = append(fs, sshPerms(ctx, o)...)

@@ -89,7 +89,7 @@ func TestScan(t *testing.T) {
 		got[f.Check+":"+string(f.Severity)]++
 		details = append(details, f.Detail)
 	}
-	want := map[string]int{"firewall:notice": 1, "exposed_port:warning": 1, "ssh_perms:warning": 2, "ssh_perms:error": 1,
+	want := map[string]int{"firewall:warning": 1, "exposed_port:warning": 1, "ssh_perms:warning": 2, "ssh_perms:error": 1,
 		"ssh_passphrase:notice": 1, "writable_path:error": 1, "writable_path:warning": 1, "time_sync:warning": 1}
 	if len(got) != len(want) {
 		t.Errorf("findings %v\n%s", got, strings.Join(details, "\n"))
@@ -97,6 +97,32 @@ func TestScan(t *testing.T) {
 	for k, n := range want {
 		if got[k] != n {
 			t.Errorf("%s: %d, want %d\n%s", k, got[k], n, strings.Join(details, "\n"))
+		}
+	}
+}
+
+func TestUFWEnabled(t *testing.T) {
+	old := ufwConf
+	t.Cleanup(func() { ufwConf = old })
+	for body, want := range map[string]bool{"# ENABLED=yes\nENABLED=no\nLOGLEVEL=low\n": false, "ENABLED=yes\n": true, "": true} {
+		ufwConf = filepath.Join(t.TempDir(), "ufw.conf")
+		if body != "" {
+			if err := os.WriteFile(ufwConf, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := ufwEnabled(); got != want {
+			t.Errorf("%q: %t", body, got)
+		}
+		// systemd calls ufw active either way.
+		fake := &exec.Fake{}
+		fake.AddOutput("active\ninactive\ninactive\n", "systemctl", "is-active")
+		res, err := Scan(t.Context(), Options{Env: &exec.Env{Runner: fake}, Home: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(res.Findings) == 0; got != want || (res.Summary["firewall"] == "ufw") != want {
+			t.Errorf("%q: findings %v, firewall %v", body, res.Findings, res.Summary["firewall"])
 		}
 	}
 }

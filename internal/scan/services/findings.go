@@ -84,7 +84,7 @@ func DeriveFindings(units []EnrichedUnit, opts FindingOptions) []scan.Finding {
 	}
 	for _, u := range masked {
 		out = append(out, scan.Finding{
-			Severity: scan.SeverityWarning,
+			Severity: scan.SeverityInfo,
 			Check:    "masked",
 			Subject:  unitSubject(u),
 			Detail:   "Masked units cannot be started even if other units depend on them.",
@@ -154,12 +154,13 @@ func unitFilePermFindings(units []EnrichedUnit) []scan.Finding {
 	out := []scan.Finding{}
 	for _, u := range units {
 		path := u.Props.FragmentPath
-		if path == "" || seen[path] {
+		// A masked unit links to /dev/null, which anyone may write.
+		if path == "" || seen[path] || u.Load == "masked" {
 			continue
 		}
 		seen[path] = true
 		fi, err := os.Stat(path)
-		if err != nil {
+		if err != nil || !fi.Mode().IsRegular() {
 			continue
 		}
 		mode := fi.Mode().Perm()

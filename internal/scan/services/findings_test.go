@@ -1,6 +1,8 @@
 package services
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -51,8 +53,8 @@ func TestDeriveFindings_Masked(t *testing.T) {
 		enriched(ScopeSystem, "m.service", "masked", "inactive", Properties{}),
 	}
 	out := DeriveFindings(units, FindingOptions{})
-	if len(out) != 1 || out[0].Severity != scan.SeverityWarning {
-		t.Errorf("masked should warn, got %+v", out)
+	if len(out) != 1 || out[0].Severity != scan.SeverityInfo {
+		t.Errorf("masked is informational, got %+v", out)
 	}
 }
 
@@ -150,5 +152,18 @@ func TestDeriveFindings_SortsBySeverityDesc(t *testing.T) {
 	}
 	if severityRank(out[0].Severity) < severityRank(out[1].Severity) {
 		t.Errorf("findings not sorted by severity desc: %+v", out)
+	}
+}
+
+func TestUnitFilePermsSkipsMasked(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "m.service")
+	if err := os.Symlink("/dev/null", link); err != nil {
+		t.Fatal(err)
+	}
+	if out := unitFilePermFindings([]EnrichedUnit{
+		enriched(ScopeSystem, "m.service", "masked", "inactive", Properties{FragmentPath: link}),
+		enriched(ScopeUser, "n.service", "loaded", "inactive", Properties{FragmentPath: link}),
+	}); len(out) != 0 {
+		t.Errorf("a link to /dev/null is no writable unit file: %+v", out)
 	}
 }
