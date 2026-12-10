@@ -7,7 +7,7 @@ Every open item carries a priority, `(p1)` (high), `(p2)` (normal) or `(p3)` (lo
 `(due YYYY-MM-DD)` adds a date and an OVERDUE flag. `~/.shell/scripts/todo-status`,
 `/todo` and `/todo-pop` (sorted by urgency) read both.
 
-Refreshed 2026-10-22 against the current working tree. Checked items may be
+Refreshed 2026-12-10 against 0.72.0. Checked items may be
 implemented but not released yet. Issues below are based on source review;
 suggestions describe proposed behavior rather than existing guarantees.
 
@@ -27,6 +27,192 @@ Reviewed: 2026-12-10
 Decisions to make: whether tips become tasks at all or only show in reports;
 whether they come from static checks, the AI review, or both; how to keep
 them from being noise (one per check, dismissable like ignore rules).
+
+## 13. Data safety
+
+- [ ] **files clean deletes build directories still in use.** (p1) [bug] (added 2026-12-10)
+  "Idle" is the mtime of the build directory itself (internal/files/walk.go `dir`), which
+  moves only when a direct child is added or removed, so a `.venv` or `target/` used daily
+  looks idle after `files.stale_after` and the default plan removes it with `rm -rf`; the
+  re-check before deleting (clean.go `changedSince`) uses the same mtime. Judge the project
+  instead: newest of its source files, lockfile and `.git/logs/HEAD`, and skip a venv a
+  running process uses.
+- [ ] **files clean's default cache category removes more than caches.** (p1) [bug] (added 2026-12-10)
+  internal/files/caches.go: docker's entry is `docker system prune -f`, which also deletes
+  every stopped container, bypassing `containers clean`'s 30 days and its plan; and any
+  child of `~/.cache` of 200 MB or more with no cleaner of its own is `rm -rf`ed, which
+  would include downloaded models (huggingface) and JetBrains' local history. Prune only
+  images and build cache, and make unknown `~/.cache` directories opt-in or trash them.
+- [ ] **files clean takes any file named core for a core dump.** (p1) [bug] (added 2026-12-10)
+  internal/files/walk.go `coreRe` matches the name `core` or `core.N` over 1 MB, with no
+  look at the contents, and the default plan deletes it without the trash. Require an ELF
+  core header (ET_CORE) when scanning and again before deleting, and skip files git tracks.
+- [ ] **configs clean plans live data as orphaned configs.** (p1) [bug] (added 2026-12-10)
+  config.orphaned (129 findings) lists `~/.zinit` (which PATH runs programs from),
+  `~/.histdb` (which `audit history` reads), gtk-3.0, mimeapps.list and more. `entries`
+  (internal/configs/configs.go) strips the extension before the name is matched (gtk-3.0
+  becomes gtk-3), and never asks whether the path is on PATH or fpath, is sourced at
+  startup, or is named in audit's own config. `configs clean` trashes them all, so it is
+  recoverable. Match the full name first, own those paths, and have clean plan only names
+  that match an uninstalled apt package unless paths are given.
+- [ ] **A failed or partial scan marks its tasks fixed.** (p1) [bug] (added 2026-12-10)
+  `reconcile` (internal/core/core.go) ignores the run's errors, so a source that could not
+  be read (docker stopped, shellcheck past its 60 s, `uv tool list` failing) resolves every
+  task it owns, logs them as fixed and reopens them next scan. Let a scanner name the checks
+  or managers it did not finish and leave their tasks alone, as scoped runs already do
+  (`inScope`). Also: environment/scan.go drops shellcheck's failure silently.
+- [ ] **repos sync can push to a branch nobody chose.** (p2) [bug] (added 2026-12-10)
+  When GitHub's default branch changes and the old one still exists, `planRepo`
+  (internal/repos/sync.go) renames the local branch and points it at the new default; the
+  pull and push planned in the same sync then act on that branch. Rename only when origin's
+  old branch is gone after a prune, and never pull or push in the same sync as a rename.
+- [ ] **repos sync's move and set-url side effects.** (p2) [bug] (added 2026-12-10)
+  internal/repos/sync.go: the symlink step runs even if the move failed, leaving a working
+  link pointing nowhere; linked worktrees break when a clone moves (run `git worktree
+  repair`); and set-url is built from a URL with its credentials stripped, so an origin with
+  a token loses it.
+- [ ] **Narrow scans push out the last full run.** (p2) [bug] (added 2026-12-10)
+  `Store.Prune` keeps the newest 20 runs per command whatever their scope, so 20 scoped runs
+  (`packages -M apt -r`, `system -O logs -r`) delete the last full one, and the dashboard,
+  `-l`, configs and the export act as if the command never ran. Keep the newest N per
+  command and scope.
+- [ ] **history sync mixes hosts and checks only counts.** (p3) [bug] (added 2026-12-10)
+  internal/history/sync.go reads every host's histdb entries into this machine's file, and
+  refuses only when histdb has fewer entries than the file, so entries missing from histdb
+  can be dropped (a backup is kept). Filter by host and refuse on entries missing. Priority
+  2 if histdb is merged between minerva and charon.
+
+## 14. Wrong or noisy findings
+
+- [ ] **The firewall check calls a disabled ufw active.** (p1) [bug] (added 2026-12-10)
+  internal/scan/security/security.go trusts `systemctl is-active ufw`, which says active for
+  its one-shot unit even when ufw is off. On minerva it is off (`ENABLED=no` in
+  /etc/ufw/ufw.conf), yet audit reports no finding and "firewall ufw", with ports exposed.
+  Require ENABLED=yes too, and make no firewall with exposed ports a warning.
+- [ ] **Masked systemd units become critical findings.** (p1) [bug] (added 2026-12-10)
+  A masked unit links to /dev/null; `unitFilePermFindings`
+  (internal/scan/services/findings.go) follows the link and reports "anyone can rewrite
+  ExecStart" (4 false criticals now). The same units make 4 services.masked warnings and 8
+  config.validator ones. Skip masked units and anything that is not a regular file.
+- [ ] **Log scans read the oldest lines, so new errors are missed.** (p2) [bug] (added 2026-12-10)
+  internal/scan/logs keeps the first `system.log_max_lines` (5000) of each source, and
+  journalctl, dmesg and syslog are oldest first, so once the cap is reached nothing later is
+  checked, with no notice. Keep the last N and say when a source was cut.
+- [ ] **logs.hardware_error fires on a normal boot message.** (p2) [bug] (added 2026-12-10)
+  "MCE: In-kernel MCE decoding enabled" matches `\bMCE:\s` (internal/scan/logs/patterns.go),
+  so every system run has an error that hides a real failing CPU or RAM. Match `Hardware
+  Error` only, and test this line.
+- [ ] **config.permissions ignores the parent directories.** (p2) [bug] (added 2026-12-10)
+  internal/configs/configs.go tests only the file's own mode; with `~` at 0750 and
+  `~/.config` at 0700 nobody else can read any of the 12 files it warns about. Check that
+  others can reach the file through every parent, and skip scripts without an extension.
+- [ ] **script.missing_commands is mostly noise.** (p2) [bug] (added 2026-12-10)
+  Quotes are tracked per line and sourced files are not followed
+  (internal/scripts/scripts.go), so prose in multi-line strings, awk functions and sourced
+  functions count as missing programs, and script.dead then suggests deleting those scripts.
+  Parse with mvdan.cc/sh, and don't let missing commands alone make a script dead.
+- [ ] **history.histdb_behind is always on and backwards.** (p2) [bug] (added 2026-12-10)
+  internal/core/history.go warns when histdb has more entries than the capped history file,
+  which is normal, and its count changes the task's title on most scans. Warn when the file
+  has recent entries histdb lacks; make the sizes a stat.
+- [ ] **procs.high_cpu shows a lifetime average and stores command lines.** (p2) [bug] (added 2026-12-10)
+  gopsutil's CPU percent is an average since the process started, so a new compiler (or
+  audit's own shellcheck) is flagged and a daemon that just began spinning is not. The
+  finding also keeps 200 characters of the command line, which can hold a password, in the
+  database, reports and AI prompts (internal/scan/procs/procs.go). Sample twice, skip
+  audit's own children, and store only the program.
+- [ ] **One task per unmaintained package.** (p2) [refactor] (added 2026-12-10)
+  registry.unmaintained makes 79 of the 257 open tasks, and shell.unloaded 20 more. Group
+  each into one task (finding.Group Rollup), and don't call a package unmaintained when its
+  repository had recent pushes.
+- [ ] **System package gaps are mislabeled.** (p3) [bug] (added 2026-12-10)
+  Chrome 158 -> 159 shows "(major)" although system packages are kept out of major updates
+  on purpose, and Debian epochs (1:2.0) are not parsed, so `LocalGap`
+  (internal/packages/version.go) can call a major jump a patch. Strip the epoch, and show
+  system packages without a level.
+- [ ] **Retry registry lookups that are rate limited.** (p3) [feature] (added 2026-12-10)
+  internal/registry has no handling of 429 or 5xx: a failed lookup keeps the old data until
+  packages.registry.max_age (24 h). Retry with backoff, honoring Retry-After.
+
+## 15. Dashboard and prompts
+
+- [ ] **The dashboard cuts off its help and questions on short terminals.** (p1) [bug] (added 2026-12-10)
+  Since 0.71.0 (bubbletea 2) a screen taller than the terminal loses its bottom instead of
+  its top, so under about 22 rows the dashboard hides the help, the status and the y/n
+  question before a packages rescan, which then looks hung. Scroll the rows, drop the
+  legend, usage and description first, and pin status and help (internal/tui/tui.go `view`).
+- [ ] **Task list keys can act on the wrong task.** (p1) [bug] (added 2026-12-10)
+  `setRows` (internal/tui/tasks.go) keeps the cursor's row number, so after a task changes
+  status or a rescan finishes, the list re-sorts under it and the next key (done, won't do,
+  fix with AI) hits another task. Keep the selected task's ID instead.
+- [ ] **Ctrl-C at a y/n prompt does nothing, and closes the dashboard under an action.** (p2) [bug] (added 2026-12-10)
+  `askYesNo` (cmd/audit/cmd/update.go) blocks in a read that ignores the canceled context
+  until Enter. When an action runs from the dashboard or fzf, the same Ctrl-C also cancels
+  their context, so they quit when it exits. Select on the context, and don't let SIGINT
+  reach the UI while a child has the terminal.
+- [ ] **A forgotten y/n prompt blocks the scheduled scans.** (p2) [bug] (added 2026-12-10)
+  Actions hold their command's lock while they ask (cmd/audit/cmd/actionlock.go), the
+  timer's `audit -r -q` waits for it without limit, and its unit has no timeout. Skip a
+  locked command after a bounded wait when unattended, and set TimeoutStartSec.
+- [ ] **Package managers are killed outright on Ctrl-C or timeout.** (p2) [bug] (added 2026-12-10)
+  internal/exec runs commands with Go's default kill: SIGKILL to the direct child, so an
+  interrupted install gets no cleanup and its children may keep running. gitfix's commit
+  limit of 30 s includes hooks, so a slow hook can leave `.git/index.lock`. Signal the
+  process group, wait, then kill.
+- [ ] **A late AI answer lands on another screen.** (p2) [bug] (added 2026-12-10)
+  `explainMsg` (internal/tui/tui.go) checks the task but not the screen, and the screens
+  share one viewport, so an explanation that arrives after esc replaces the report being
+  read. Require the explain screen, as the fixes log does.
+- [ ] **The selected row is invisible without color.** (p2) [bug] (added 2026-12-10)
+  `cursorStyle` (internal/tui/tui.go) is only colors, so with `--no-color` or NO_COLOR the
+  task and package lists show no cursor. Use reverse video there. Confirmed.
+- [ ] **Dashboard actions ignore -c FILE.** (p2) [bug] (added 2026-12-10)
+  Actions, updates and AI fixes start `audit` again without `-c`, `-I` or `-n`
+  (cmd/audit/cmd/tui.go, fzf.go), so under `audit -c other.yaml` they act on the default
+  config and database. Build their arguments in one place.
+- [ ] **Escape codes in scanned text reach the terminal.** (p2) [bug] (added 2026-12-10)
+  Package descriptions, deprecation notices, file names and AI answers are printed as they
+  are, so one holding terminal escape codes could set the clipboard or title or hide text; a
+  newline in a title also breaks list rows. Strip control characters from findings, tasks
+  and registry data in one place in internal/render.
+- [ ] **A key help overlay.** (p3) [feature] (added 2026-12-10)
+  `?` opens every key of the current screen, from keys.Actions: at 80 columns the one-line
+  help is cut, and the task list's last keys never show.
+- [ ] **Show AI usage in the summary, fzf and export too.** (p3) [feature] (added 2026-12-10)
+  The usage line added in 0.72.0 is on the dashboard and before AI commands only; `audit
+  -s`, the fzf interface and the JSON export (for desktop widgets) lack it.
+
+## 16. AI, commands and docs
+
+- [ ] **ai.review_daily_usd misses spending.** (p2) [bug] (added 2026-12-10)
+  Codex reports no cost, so the cap never stops it; `--ai-refresh` overwrites the earlier
+  cost; and three scans at once each check the budget before any has spent. A malformed JSON
+  answer is also cached and returned until the findings change (internal/llm/llm.go). Keep a
+  list of calls, cap calls for codex, and cache only what decodes.
+- [ ] **audit analyze -t files tasks under 3 of 11 commands.** (p2) [bug] (added 2026-12-10)
+  `suggestionSchema` (internal/llm/prompts.go) allows only system, environment, packages and
+  general, so a suggestion about repos or files is mislabeled. Build the list from
+  core.Commands.
+- [ ] **files clean -C duplicates skips nearly every duplicate.** (p2) [bug] (added 2026-12-10)
+  The scan stores allocated sizes and `dupMismatch` (internal/files/clean.go) compares them
+  with the real length, so only files whose length is a multiple of 4096 pass. Compare like
+  with like, ignore hard links, and test a scan followed by its plan.
+- [ ] **Flags and settings accepted but ignored.** (p3) [bug] (added 2026-12-10)
+  `-j` with `-m` or `-k` prints every finding; `audit todo -N -F` drops `-N`; `-L` without
+  an AI flag does nothing; a misspelled `ai.analysis_level` becomes standard; `ai.timeout:
+  0` means 30 s; `tui.keys` takes `space` but only a literal space works. Honor or refuse
+  each.
+- [ ] **audit schedule doesn't notice an outdated unit.** (p3) [feature] (added 2026-12-10)
+  The installed audit.service still lists eight commands, without backups and containers.
+  `audit schedule status` could compare the unit with the config and say to reinstall.
+- [ ] **Docs that disagree with the code.** (p3) [docs] (added 2026-12-10)
+  The HTML report says `audit todo <id> --status done` (it is `audit todo set <id> done`);
+  README and the man page say prompts never carry raw logs, but log findings include a
+  sample line; the man page's list of AI features leaves out `scripts describe` and
+  `ai.review_on_scan`.
+- [ ] **Pin the release workflow's actions.** (p3) [chore] (added 2026-12-10)
+  release.yml runs third-party actions by tag with `contents: write`. Pin them to commit
+  SHAs, and update both workflows' versions together.
 
 ## Completed
 
