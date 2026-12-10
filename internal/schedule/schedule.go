@@ -63,6 +63,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=%s
+TimeoutStartSec=2h
 Nice=10
 IOSchedulingClass=idle
 `, strings.Join(words, " "))

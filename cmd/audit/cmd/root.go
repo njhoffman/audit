@@ -21,12 +21,12 @@ var timeNow = time.Now
 
 // Execute runs the root command and returns the process exit code.
 func Execute() int {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	if exe, err := os.Executable(); err == nil {
 		packages.SelfCommand = exe
 	}
 	a := newApp(os.Stdout, os.Stderr)
+	ctx, stop := a.signalContext(context.Background())
+	defer stop()
 	root := newRootCmd(a)
 	err := root.ExecuteContext(ctx)
 	a.close()
@@ -35,6 +35,33 @@ func Execute() int {
 		return 1
 	}
 	return 0
+}
+
+// signalContext is canceled by Ctrl-C or SIGTERM. While the dashboard or
+// fzf is up Ctrl-C only reaches the program that has the terminal: it goes
+// to the whole process group, and must not close the interface too.
+func (a *app) signalContext(parent context.Context) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(parent)
+	a.interrupted = ctx.Done()
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		for {
+			select {
+			case sig := <-ch:
+				if sig == os.Interrupt && a.uiRuns.Load() {
+					continue
+				}
+				cancel()
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return ctx, func() {
+		signal.Stop(ch)
+		cancel()
+	}
 }
 
 func newRootCmd(a *app) *cobra.Command {

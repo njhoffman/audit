@@ -368,33 +368,65 @@ func (a *app) confirm(question string) (bool, error) {
 	return a.askYesNo(question)
 }
 
-// askYesNo prompts on the terminal; anything but yes, or end of input, is no.
-// It reads one line at a time, so later prompts see the rest of the input.
+// askYesNo prompts on the terminal; anything but yes, or end of input, is
+// no, and Ctrl-C is an error.
 func (a *app) askYesNo(question string) (bool, error) {
 	say(a.errOut, "%s [y/N] ", question)
-	var line strings.Builder
-	buf := make([]byte, 1)
-	for {
-		n, err := a.in.Read(buf)
-		if n > 0 && buf[0] != '\n' {
-			line.WriteByte(buf[0])
-		}
-		if n > 0 && buf[0] == '\n' {
-			break
-		}
-		if err != nil {
-			if line.Len() == 0 {
-				sayln(a.errOut)
-				return false, nil
-			}
-			break
-		}
+	if a.typed == nil || a.typed.from != a.in {
+		a.typed = &lineReader{from: a.in}
 	}
-	switch strings.ToLower(strings.TrimSpace(line.String())) {
+	line, ok := a.typed.line(a.interrupted)
+	if !ok {
+		sayln(a.errOut)
+		return false, context.Canceled
+	}
+	if line == "" {
+		sayln(a.errOut)
+		return false, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
 		return true, nil
 	}
 	return false, nil
+}
+
+// lineReader reads one line at a time, a byte at a time, so later prompts
+// and the programs audit runs see the rest of the input.
+type lineReader struct {
+	from io.Reader
+	// pending is a read an interrupt left waiting.
+	pending chan string
+}
+
+// line is the next line with its newline, "" at the end of input; ok is
+// false when stop closed first.
+func (r *lineReader) line(stop <-chan struct{}) (s string, ok bool) {
+	if r.pending == nil {
+		ch := make(chan string, 1)
+		r.pending = ch
+		go func() {
+			var line strings.Builder
+			buf := make([]byte, 1)
+			for {
+				n, err := r.from.Read(buf)
+				if n > 0 {
+					line.WriteByte(buf[0])
+				}
+				if n > 0 && buf[0] == '\n' || err != nil {
+					ch <- line.String()
+					return
+				}
+			}
+		}()
+	}
+	select {
+	case s = <-r.pending:
+		r.pending = nil
+		return s, true
+	case <-stop:
+		return "", false
+	}
 }
 
 // printPlan lists what an update would do; dryRun shows the commands.

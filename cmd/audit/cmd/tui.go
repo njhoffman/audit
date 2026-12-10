@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	osexec "os/exec"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -32,6 +33,8 @@ type tuiBackend struct {
 }
 
 func runDashboard(ctx context.Context, a *app, root *cobra.Command) error {
+	a.uiRuns.Store(true)
+	defer a.uiRuns.Store(false)
 	return tui.Run(ctx, tuiBackend{a: a}, append(a.tuiOptions(), tui.WithDescriptions(commandShorts(root)))...)
 }
 
@@ -48,6 +51,8 @@ func runTodoEditor(ctx context.Context, a *app, f todo.Filter) error {
 	if !a.interactive() {
 		return fmt.Errorf("--interactive needs a terminal")
 	}
+	a.uiRuns.Store(true)
+	defer a.uiRuns.Store(false)
 	return tui.Run(ctx, tuiBackend{a: a}, append(a.tuiOptions(), tui.StartInTodos(f))...)
 }
 
@@ -134,6 +139,38 @@ func (b tuiBackend) Explain(ctx context.Context, id int64, width int, refresh bo
 	return buf.String(), nil
 }
 
+// self is this binary run again with args, under the same config file, AI
+// provider and color choice.
+func (a *app) self(args ...string) *osexec.Cmd {
+	return osexec.Command(selfCommand(), append(a.selfArgs(), args...)...) // #nosec G204 -- this binary
+}
+
+func selfCommand() string {
+	if packages.SelfCommand == "" {
+		return "audit"
+	}
+	return packages.SelfCommand
+}
+
+// selfArgs are the global flags this run was given that decide what a
+// second one acts on.
+func (a *app) selfArgs() []string {
+	var out []string
+	if cfg := a.flags.config; cfg != "" {
+		if abs, err := filepath.Abs(cfg); err == nil {
+			cfg = abs
+		}
+		out = append(out, "-c", cfg)
+	}
+	if a.flags.aiProvider != "" {
+		out = append(out, "-I", a.flags.aiProvider)
+	}
+	if a.flags.noColor {
+		out = append(out, "-n")
+	}
+	return out
+}
+
 // FixSession implements tui.Backend with audit todo fix ID, so the session,
 // the rescan and the commit question run on the terminal as from the
 // command line. A closed task is refused before the terminal is handed over.
@@ -141,7 +178,7 @@ func (b tuiBackend) FixSession(ctx context.Context, id int64) (*osexec.Cmd, erro
 	if _, err := b.a.fixSession(ctx, id); err != nil {
 		return nil, err
 	}
-	return osexec.Command(packages.SelfCommand, "todo", "fix", strconv.FormatInt(id, 10)), nil // #nosec G204 -- this binary with a task id
+	return b.a.self("todo", "fix", strconv.FormatInt(id, 10)), nil
 }
 
 // printer renders into buf at width in the backend's color profile.
@@ -215,7 +252,7 @@ func (b tuiBackend) ActionSession(_ context.Context, command string) (*osexec.Cm
 	if !ok {
 		return nil, fmt.Errorf("%s has no action", command)
 	}
-	return osexec.Command(packages.SelfCommand, act.Args...), nil // #nosec G204 -- this binary with fixed arguments
+	return b.a.self(act.Args...), nil
 }
 
 // UpdateSession implements tui.Backend: this binary's packages update for
@@ -224,6 +261,5 @@ func (b tuiBackend) UpdateSession(_ context.Context, refs []string) (*osexec.Cmd
 	if len(refs) == 0 {
 		return nil, errors.New("no packages to update")
 	}
-	args := append([]string{"packages", "update"}, refs...)
-	return osexec.Command(packages.SelfCommand, args...), nil // #nosec G204 -- this binary with package refs from its own inventory
+	return b.a.self(append([]string{"packages", "update"}, refs...)...), nil
 }

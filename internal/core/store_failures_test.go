@@ -22,8 +22,9 @@ import (
 // failing.
 type failingStore struct {
 	RunStore
-	fail  map[string]bool
-	spent float64
+	fail     map[string]bool
+	spent    float64
+	unpriced int
 }
 
 var errStore = errors.New("disk I/O error")
@@ -65,6 +66,10 @@ func (s *failingStore) UpdateAnalysis(ctx context.Context, id int64, a *run.Anal
 
 func (s *failingStore) AICostSince(context.Context, time.Time) (float64, error) {
 	return s.spent, s.err("AICostSince")
+}
+
+func (s *failingStore) AIUnpricedSince(context.Context, time.Time) (int, error) {
+	return s.unpriced, s.err("AIUnpricedSince")
 }
 
 func failing(e *Engine, names ...string) *failingStore {
@@ -157,6 +162,16 @@ func TestReviewOnScan(t *testing.T) {
 		t.Errorf("spend lookup failed: %v", res.Run.Errors)
 	}
 	e.Config.AI.ReviewDailyUSD = 0
+	e.Config.AI.ReviewDailyCalls = 3
+	fs.unpriced = 3
+	if res, _ = e.Execute(ctx, other, nil); !hasError(res.Run, "ai review skipped: today's 3 AI call(s) without a price") {
+		t.Errorf("over the call limit: %v", res.Run.Errors)
+	}
+	fs.fail["AIUnpricedSince"] = true
+	if res, _ = e.Execute(ctx, other, nil); !hasError(res.Run, "ai review: disk I/O error") {
+		t.Errorf("call lookup failed: %v", res.Run.Errors)
+	}
+	e.Config.AI.ReviewDailyCalls = 0
 
 	// So is one once a usage window is nearly spent, unless it is cached.
 	used := 89.0

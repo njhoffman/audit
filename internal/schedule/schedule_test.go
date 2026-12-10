@@ -7,7 +7,7 @@ import (
 
 func TestUnits(t *testing.T) {
 	svc, tmr := Units(Options{Exe: "/home/u/go/bin/audit", Calendar: "daily", Commands: []string{"system", "repos"}})
-	if !strings.Contains(svc, "ExecStart=/home/u/go/bin/audit -r -q -O system,repos\n") || !strings.Contains(svc, "Type=oneshot") {
+	if !strings.Contains(svc, "ExecStart=/home/u/go/bin/audit -r -q -O system,repos\n") || !strings.Contains(svc, "Type=oneshot") || !strings.Contains(svc, "TimeoutStartSec=2h\n") {
 		t.Errorf("service:\n%s", svc)
 	}
 	if !strings.Contains(tmr, "OnCalendar=daily\n") || !strings.Contains(tmr, "Persistent=true") || !strings.Contains(tmr, "WantedBy=timers.target") {

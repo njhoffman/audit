@@ -55,12 +55,12 @@ func TestLockCommand(t *testing.T) {
 	t.Cleanup(func() { lockPoll = old })
 	dir := t.TempDir() + "/locks"
 	ctx := context.Background()
-	release, err := lockCommand(ctx, dir, "system", &phases{})
+	release, err := lockCommand(ctx, dir, "system", 0, &phases{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Another command's lock is free.
-	other, err := lockCommand(ctx, dir, "repos", &phases{})
+	other, err := lockCommand(ctx, dir, "repos", 0, &phases{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestLockCommand(t *testing.T) {
 	rep := &phases{}
 	cctx, cancel := context.WithTimeout(ctx, 80*time.Millisecond)
 	defer cancel()
-	if _, err := lockCommand(cctx, dir, "system", rep); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := lockCommand(cctx, dir, "system", 0, rep); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("held lock: %v", err)
 	}
 	if !rep.has("waiting for another audit system scan") {
@@ -80,7 +80,7 @@ func TestLockCommand(t *testing.T) {
 	// Released, the waiter gets it.
 	done := make(chan error, 1)
 	go func() {
-		r, err := lockCommand(ctx, dir, "system", &phases{})
+		r, err := lockCommand(ctx, dir, "system", 0, &phases{})
 		if err == nil {
 			r()
 		}
@@ -105,7 +105,7 @@ func TestExecuteTakesTheLock(t *testing.T) {
 	e, _ := engine(t)
 	e.LockDir = t.TempDir()
 	ctx := context.Background()
-	release, err := lockCommand(ctx, e.LockDir, "system", &phases{})
+	release, err := lockCommand(ctx, e.LockDir, "system", 0, &phases{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestExecuteTakesTheLock(t *testing.T) {
 		t.Fatalf("after the release: %v, %d scans", err, s.n.Load())
 	}
 	// Execute released its own lock.
-	r, err := lockCommand(ctx, e.LockDir, "system", &phases{})
+	r, err := lockCommand(ctx, e.LockDir, "system", 0, &phases{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,4 +185,16 @@ func TestLockWithoutDir(t *testing.T) {
 		t.Fatalf("no LockDir: %v", err)
 	}
 	unlock()
+}
+
+func TestLockWaitIsBounded(t *testing.T) {
+	dir := t.TempDir()
+	release, err := lockCommand(t.Context(), dir, "system", 0, &phases{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if _, err := lockCommand(t.Context(), dir, "system", 20*time.Millisecond, &phases{}); !errors.Is(err, ErrLocked) {
+		t.Errorf("a held lock: %v", err)
+	}
 }

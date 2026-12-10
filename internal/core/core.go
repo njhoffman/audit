@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/llm"
+	"github.com/njhoffman/audit/internal/plain"
 	"github.com/njhoffman/audit/internal/progress"
 	"github.com/njhoffman/audit/internal/run"
 	"github.com/njhoffman/audit/internal/todo"
@@ -108,6 +110,13 @@ type Engine struct {
 	// LockDir, when set, holds a lock per command that Execute takes, so
 	// two audit processes never scan one command at once; "" takes none.
 	LockDir string
+	// LockWait is how long to wait for such a lock; 0 waits until it is
+	// free.
+	LockWait time.Duration
+
+	// reviewing lets one new review run at a time, so each sees what the
+	// ones before it spent.
+	reviewing sync.Mutex
 }
 
 func (e *Engine) now() time.Time {
@@ -127,6 +136,7 @@ type RunStore interface {
 	Todos(ctx context.Context, command string) ([]todo.Todo, error)
 	SaveTodos(ctx context.Context, todos []todo.Todo) error
 	AICostSince(ctx context.Context, t time.Time) (float64, error)
+	AIUnpricedSince(ctx context.Context, t time.Time) (int, error)
 }
 
 // Result is a run plus how it was obtained.
@@ -185,7 +195,7 @@ func (e *Engine) Execute(ctx context.Context, s Scanner, rep progress.Reporter) 
 		rep = progress.Nop
 	}
 	if e.LockDir != "" && !held(ctx, s.Command()) {
-		unlock, err := lockCommand(ctx, e.LockDir, s.Command(), rep)
+		unlock, err := lockCommand(ctx, e.LockDir, s.Command(), e.LockWait, rep)
 		if err != nil {
 			return nil, err
 		}
@@ -196,6 +206,7 @@ func (e *Engine) Execute(ctx context.Context, s Scanner, rep progress.Reporter) 
 	if err != nil {
 		return nil, err
 	}
+	clean(out)
 	if e.Reviewer != nil && s.Scope() == "" && slices.Contains(e.Config.AI.ReviewOnScan, s.Command()) {
 		rep.Phase("asking the AI for a review", 0)
 		add, note := e.review(ctx, s.Command(), out)
@@ -225,6 +236,23 @@ func (e *Engine) Execute(ctx context.Context, s Scanner, rep progress.Reporter) 
 		return nil, err
 	}
 	return &Result{Run: r, TaskChanges: n}, nil
+}
+
+// clean strips terminal control codes from what a scan found: file names,
+// log lines and package descriptions may hold any.
+func clean(out *Outcome) {
+	for i := range out.Findings {
+		f := &out.Findings[i]
+		f.Subject, f.Message, f.Hint = plain.Line(f.Subject), plain.Text(f.Message), plain.Text(f.Hint)
+		f.Details = plain.Lines(f.Details)
+	}
+	for i := range out.Stats {
+		st := &out.Stats[i]
+		st.Name, st.Value, st.Note = plain.Line(st.Name), plain.Line(st.Value), plain.Line(st.Note)
+	}
+	for i, e := range out.Errors {
+		out.Errors[i] = plain.Text(e)
+	}
 }
 
 func (e *Engine) reconcile(ctx context.Context, s Scanner, r *run.Run, gaps []Gap) (int, error) {
@@ -268,7 +296,8 @@ func inScope(s Scanner, existing, derived []todo.Todo) []todo.Todo {
 
 // review asks Reviewer what the scan's checks missed. A cached answer is
 // used whatever the budget; a new call waits until tomorrow once today's AI
-// spend reached ai.review_daily_usd, and until the provider's usage window
+// spend reached ai.review_daily_usd (or its calls without a price, codex's,
+// ai.review_daily_calls), and until the provider's usage window
 // resets once it reached ai.usage_limit. Failures become a note for the run's
 // errors, never a failed scan.
 func (e *Engine) review(ctx context.Context, command string, out *Outcome) ([]finding.Finding, string) {
@@ -278,17 +307,29 @@ func (e *Engine) review(ctx context.Context, command string, out *Outcome) ([]fi
 		return nil, "ai review: " + err.Error()
 	}
 	if hit == nil {
+		e.reviewing.Lock()
+		defer e.reviewing.Unlock()
 		if note := e.OverUsage(); note != "" {
 			return nil, "ai review skipped: " + note
 		}
+		now := e.now()
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 		if budget := e.Config.AI.ReviewDailyUSD; budget > 0 {
-			now := e.now()
-			spent, err := e.Store.AICostSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+			spent, err := e.Store.AICostSince(ctx, today)
 			if err != nil {
 				return nil, "ai review: " + err.Error()
 			}
 			if spent >= budget {
 				return nil, fmt.Sprintf("ai review skipped: today's AI spend $%.2f reached ai.review_daily_usd ($%.2f)", spent, budget)
+			}
+		}
+		if limit := e.Config.AI.ReviewDailyCalls; limit > 0 {
+			n, err := e.Store.AIUnpricedSince(ctx, today)
+			if err != nil {
+				return nil, "ai review: " + err.Error()
+			}
+			if n >= limit {
+				return nil, fmt.Sprintf("ai review skipped: today's %d AI call(s) without a price reached ai.review_daily_calls (%d)", n, limit)
 			}
 		}
 	}

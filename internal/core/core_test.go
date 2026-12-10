@@ -594,3 +594,21 @@ func TestGapsKeepTasks(t *testing.T) {
 		t.Errorf("a complete scan resolves it: %+v", ts[0])
 	}
 }
+
+func TestExecuteStripsControlCodes(t *testing.T) {
+	e, _ := engine(t)
+	f := fnd("c", "/tmp/a\nb\x1b]0;x\x07", finding.Warning)
+	f.Message, f.Details = "two\nlines\x1b[2J", []string{"d\x07"}
+	res, err := e.Execute(t.Context(), &fakeScanner{command: "system", findings: []finding.Finding{f}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Run.Findings[0]
+	if got.Subject != "/tmp/a b" || got.Message != "two\nlines" || got.Details[0] != "d" {
+		t.Errorf("%+v", got)
+	}
+	ts, _ := e.Store.Todos(t.Context(), "system")
+	if len(ts) != 1 || strings.ContainsAny(ts[0].Title, "\n\x1b") {
+		t.Errorf("a title is one line: %+v", ts)
+	}
+}

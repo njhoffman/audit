@@ -67,7 +67,17 @@ type Options struct {
 	// Terminal runs the command on audit's own stdin, stdout and stderr,
 	// for prompts such as sudo's password; nothing is captured.
 	Terminal bool
+	// Grace is how long the command and its children get to clean up after
+	// SIGTERM, on a timeout or Ctrl-C, before they are killed; 0 means
+	// DefaultGrace.
+	Grace time.Duration
 }
+
+// DefaultGrace suits commands that only read.
+const DefaultGrace = time.Second
+
+// InstallGrace is for commands that change things: package managers, git.
+const InstallGrace = 15 * time.Second
 
 // Result is the outcome of one invocation.
 type Result struct {
@@ -249,9 +259,26 @@ func (r *OSRunner) Run(ctx context.Context, name string, args []string, opts Opt
 	if opts.Terminal {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stderr, os.Stderr
 	}
-	cmd.WaitDelay = time.Second
+	cmd.WaitDelay = opts.Grace
+	if cmd.WaitDelay <= 0 {
+		cmd.WaitDelay = DefaultGrace
+	}
+	var tree []proc
+	var until time.Time
+	cmd.Cancel = func() error {
+		until = time.Now().Add(cmd.WaitDelay)
+		// The whole tree: an installer's children would otherwise run on.
+		tree = descendants(cmd.Process.Pid)
+		for _, p := range tree {
+			p.signal(syscall.SIGTERM)
+		}
+		return cmd.Process.Signal(syscall.SIGTERM)
+	}
 
 	err := cmd.Run()
+	if len(tree) > 0 {
+		killRest(tree, until)
+	}
 	res := Result{Stdout: stdout.String(), Stderr: stderr.String()}
 	var exitErr *osexec.ExitError
 	switch {

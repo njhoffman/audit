@@ -20,6 +20,9 @@ import (
 
 const timeout = 30 * time.Second
 
+// commitTimeout leaves room for the repository's own commit hooks.
+const commitTimeout = 10 * time.Minute
+
 // Tree is one work tree's dirty files, by path relative to Root, with a
 // hash of their content ("" for a deleted file).
 type Tree struct {
@@ -153,7 +156,7 @@ func Commit(ctx context.Context, env *exec.Env, c Change, message string) error 
 		return fmt.Errorf("git add in %s: %s", c.Root, strings.TrimSpace(r.Stderr))
 	}
 	commit := append([]string{"-C", c.Root, "commit", "--only", "-m", message, "--"}, c.Files...)
-	if r := env.Run(ctx, "git", commit, exec.Options{Timeout: timeout}); !r.OK() {
+	if r := env.Run(ctx, "git", commit, exec.Options{Timeout: commitTimeout, Grace: exec.InstallGrace}); !r.OK() {
 		return fmt.Errorf("git commit in %s: %s", c.Root, strings.TrimSpace(r.Stderr+"\n"+r.Stdout))
 	}
 	return nil

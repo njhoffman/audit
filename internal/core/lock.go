@@ -16,13 +16,18 @@ import (
 // tries the lock again.
 var lockPoll = 250 * time.Millisecond
 
+// ErrLocked is another audit process holding a command's lock for longer
+// than Engine.LockWait.
+var ErrLocked = errors.New("another audit scan or action is using it")
+
 // lockCommand takes the scan lock of command under dir, waiting while
 // another audit process scans the same command (the schedule timer and a
 // scan from the terminal, say), so the two do not both do the full work
 // and reconcile the tasks from what each read before the other saved. The
 // lock is a flock, released when the process exits however it ends. While
-// it waits, rep says so; ctx ends the wait. It returns the release.
-func lockCommand(ctx context.Context, dir, command string, rep progress.Reporter) (func(), error) {
+// it waits, rep says so; ctx ends the wait, and so does a limit (0 is
+// none), with ErrLocked. It returns the release.
+func lockCommand(ctx context.Context, dir, command string, limit time.Duration, rep progress.Reporter) (func(), error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("scan lock: %w", err)
 	}
@@ -33,6 +38,12 @@ func lockCommand(ctx context.Context, dir, command string, rep progress.Reporter
 	}
 	fd := int(f.Fd()) // #nosec G115 -- fd fits in int
 	waiting := false
+	var expired <-chan time.Time
+	if limit > 0 {
+		timer := time.NewTimer(limit)
+		defer timer.Stop()
+		expired = timer.C
+	}
 	for {
 		err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
@@ -50,6 +61,9 @@ func lockCommand(ctx context.Context, dir, command string, rep progress.Reporter
 		case <-ctx.Done():
 			_ = f.Close()
 			return nil, ctx.Err()
+		case <-expired:
+			_ = f.Close()
+			return nil, ErrLocked
 		case <-time.After(lockPoll):
 		}
 	}
@@ -81,7 +95,7 @@ func (e *Engine) Lock(ctx context.Context, command string, rep progress.Reporter
 	if rep == nil {
 		rep = progress.Nop
 	}
-	unlock, err := lockCommand(ctx, e.LockDir, command, rep)
+	unlock, err := lockCommand(ctx, e.LockDir, command, e.LockWait, rep)
 	if err != nil {
 		return ctx, nil, err
 	}

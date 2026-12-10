@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -26,6 +27,10 @@ type rescanFlags struct {
 	// set, like --ai on one command).
 	ai bool
 }
+
+// lockWait is how long an unattended scan waits for another audit process
+// to finish with a command before it skips it.
+var lockWait = 2 * time.Minute
 
 // rescanTargets are the commands of f.only (every command when empty), in
 // core.Commands order, that are stale or never ran; with f.all, all of
@@ -138,6 +143,10 @@ func (a *app) rescanAll(ctx context.Context, f rescanFlags) error {
 			return err
 		}
 	}
+	if !a.interactive() {
+		// An action's prompt someone left open holds its lock.
+		a.engine.LockWait = lockWait
+	}
 	d := a.newScanDisplay(cmds)
 	var (
 		mu     sync.Mutex
@@ -160,6 +169,11 @@ func (a *app) rescanAll(ctx context.Context, f rescanFlags) error {
 		start := time.Now()
 		changes, err := a.scanOne(ctx, c, d.reporter(c), review)
 		took := time.Since(start).Round(100 * time.Millisecond)
+		if errors.Is(err, core.ErrLocked) {
+			d.finish(c, "skipped: "+err.Error(), false)
+			a.log.Warn("skipped", "command", c, "reason", err)
+			return
+		}
 		if err != nil {
 			d.finish(c, err.Error(), true)
 			mu.Lock()

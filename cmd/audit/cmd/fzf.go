@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	osexec "os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -38,21 +37,7 @@ func (a *app) useFzf(c *cobra.Command) bool {
 // fzfInterface runs this audit binary, with the same config file, from the
 // fzf bindings.
 func (a *app) fzfInterface() fzf.Interface {
-	exe := packages.SelfCommand
-	if exe == "" {
-		exe = "audit"
-	}
-	self := []string{exe}
-	if a.flags.config != "" {
-		cfg := a.flags.config
-		if abs, err := filepath.Abs(cfg); err == nil {
-			cfg = abs
-		}
-		self = append(self, "-c", cfg)
-	}
-	if a.flags.noColor {
-		self = append(self, "-n")
-	}
+	self := append([]string{selfCommand()}, a.selfArgs()...)
 	return fzf.Interface{Self: self, Keys: a.cfg.TUI.FzfKeys}
 }
 
@@ -61,6 +46,8 @@ func runFzfDashboard(ctx context.Context, a *app) error {
 	if err != nil {
 		return err
 	}
+	a.uiRuns.Store(true)
+	defer a.uiRuns.Store(false)
 	return fzf.Run(ctx, a.fzfInterface().DashboardArgs(), fzf.DashboardLines(rows, timeNow()), nil)
 }
 
@@ -71,6 +58,8 @@ func runFzfTasks(ctx context.Context, a *app, flt todo.Filter) error {
 	}
 	state := fzf.State{Command: flt.Command, Closed: flt.ShowClosed}
 	f := fzf.Filter{Priorities: flt.Priorities, Statuses: flt.Statuses}
+	a.uiRuns.Store(true)
+	defer a.uiRuns.Store(false)
 	return fzf.Run(ctx, a.fzfInterface().TasksArgs(state, flt.Search), fzf.TaskLines(ts, state, f, a.env.Home, render.GlyphsFor(a.cfg.Display.NerdFonts)),
 		[]string{fzf.FilterEnv + "=" + f.Encode()})
 }
@@ -186,9 +175,13 @@ func (a *app) fzfInteractive(ctx context.Context, op string, args []string) erro
 		if !ok {
 			return fmt.Errorf("%s has no action; its report says what to do", args[0])
 		}
-		c := osexec.CommandContext(ctx, packages.SelfCommand, act.Args...) // #nosec G204 -- this binary with fixed arguments
+		c := a.self(act.Args...)
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
-		if err := c.Run(); err != nil {
+		// Ctrl-C reaches the action itself, which ends on its own.
+		a.uiRuns.Store(true)
+		err := c.Run()
+		a.uiRuns.Store(false)
+		if err != nil {
 			return fmt.Errorf("audit %s: %w", strings.Join(act.Args, " "), err)
 		}
 		if act.Rescans {

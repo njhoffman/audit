@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -173,5 +174,53 @@ func TestFakeLongestPrefix(t *testing.T) {
 	}
 	if len(f.Calls) != 3 {
 		t.Errorf("calls = %v", f.Calls)
+	}
+}
+
+// A stopped command's children get SIGTERM too, time to clean up, and
+// SIGKILL when they ignore it.
+func TestOSRunnerStopsTheTree(t *testing.T) {
+	dir := t.TempDir()
+	writeExe(t, filepath.Join(dir, "install"), `#!/bin/sh
+trap 'echo cleaned > "$1/parent"; exit 1' TERM
+"$1/child" "$1" &
+"$1/stubborn" "$1" &
+wait
+wait
+`)
+	writeExe(t, filepath.Join(dir, "child"), "#!/bin/sh\ntrap 'echo cleaned > \"$1/child.out\"; exit 1' TERM\necho $$ > \"$1/child.pid\"\nwhile :; do sleep 0.05; done\n")
+	writeExe(t, filepath.Join(dir, "stubborn"), "#!/bin/sh\ntrap '' TERM\necho $$ > \"$1/stubborn.pid\"\nwhile :; do sleep 0.05; done\n")
+	e := testEnv(t, dir, "/usr/bin", "/bin")
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for range 200 {
+			a, _ := os.ReadFile(filepath.Join(dir, "child.pid"))
+			b, _ := os.ReadFile(filepath.Join(dir, "stubborn.pid"))
+			if len(a) > 0 && len(b) > 0 {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		cancel()
+	}()
+	res := e.Run(ctx, "install", []string{dir}, Options{Timeout: 20 * time.Second, Grace: 500 * time.Millisecond})
+	if res.Code != ExitCanceled {
+		t.Errorf("code %d", res.Code)
+	}
+	for _, f := range []string{"parent", "child.out"} {
+		if b, _ := os.ReadFile(filepath.Join(dir, f)); strings.TrimSpace(string(b)) != "cleaned" {
+			t.Errorf("%s was not told to stop: %q", f, b)
+		}
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "stubborn.pid"))
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	for i := 0; ; i++ {
+		if _, _, ok := stat(pid); !ok {
+			break
+		}
+		if i == 100 {
+			t.Fatal("the child that ignores SIGTERM is killed")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

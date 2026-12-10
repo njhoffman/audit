@@ -202,7 +202,7 @@ func (a *app) analyze(ctx context.Context, f aiFlags, tasks bool) error {
 	rep := a.progress(!f.json)
 	rep.Phase("asking for suggestions ("+client.Label()+")", 0)
 	var sg llm.Suggestions
-	resp, err := client.AskJSON(ctx, llm.SuggestionsRequest(in, a.cfg.AI.MaxDetails), f.refresh, &sg)
+	resp, err := client.AskJSON(ctx, llm.SuggestionsRequest(in, core.Commands, a.cfg.AI.MaxDetails), f.refresh, &sg)
 	rep.Done()
 	if err != nil {
 		return err

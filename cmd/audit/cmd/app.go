@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	clog "charm.land/log/v2"
@@ -67,6 +68,13 @@ type app struct {
 	opener func(path string) error
 	// interactive reports whether stdin and stdout are terminals.
 	interactive func() bool
+	// interrupted is closed by Ctrl-C or SIGTERM; a prompt waiting for an
+	// answer ends then. nil never is.
+	interrupted <-chan struct{}
+	// uiRuns is set while the dashboard or fzf is up: a Ctrl-C then belongs
+	// to the program it handed the terminal to.
+	uiRuns atomic.Bool
+	typed  *lineReader
 	// scanner builds a command's scanner with its configured scope.
 	scanner func(ctx context.Context, command string) (core.Scanner, error)
 	// systemAnswer is whether this run's package scans include apt, snap and
@@ -158,6 +166,7 @@ func (a *app) load() error {
 	}
 	a.engine = &core.Engine{Store: st, Config: cfg, Host: host, LockDir: filepath.Join(cfg.DataDir, "locks")}
 	a.engine.Usage = a.aiUsage
+	packages.SelfArgs = a.selfArgs()
 	for _, c := range cfg.AI.ReviewOnScan {
 		if !slices.Contains(core.Commands, c) {
 			return fmt.Errorf("ai.review_on_scan: unknown command %q (want %s)", c, strings.Join(core.Commands, ", "))
