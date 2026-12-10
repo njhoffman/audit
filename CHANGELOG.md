@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `--no-color` and `no_color` apply to the whole dashboard, not only its reports.
+- Built with Go 1.27.5, which fixes GO-2026-7052 (excessive CPU use in net/http's reverse proxy, which audit does not use).
 
 ## [0.70.2] - 2026-12-10
 
