@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -335,18 +336,45 @@ func (p *Printer) findings(fs []finding.Finding) {
 	}
 }
 
-// findingLine is a collapsed finding: its severity marker, check and the
-// first line of its message (or its subject), cut to the width.
+// findingLine is a collapsed finding: its severity marker, check, subject
+// (when the message leaves it out) and the first line of its message, cut
+// to the width.
 func (p *Printer) findingLine(f finding.Finding) string {
-	text := firstLine(f.Message)
-	if text == "" {
-		text = f.Subject
+	subject, text := p.tilde(f.Subject), p.tilde(firstLine(f.Message))
+	switch {
+	case text == "":
+		text = subject
+	case !names(text, subject):
+		text = p.bold().Render(subject) + "  " + text
 	}
-	line := "  " + p.sevMark(f.Severity) + " " + p.sevStyle(f.Severity).UnsetBackground().Render(f.Check) + "  " + p.tilde(text)
+	line := "  " + p.sevMark(f.Severity) + " " + p.sevStyle(f.Severity).UnsetBackground().Render(f.Check) + "  " + text
 	if p.Width > 0 {
 		line = truncate(line, p.Width)
 	}
 	return line
+}
+
+// names reports whether text already says what subject does: every word of
+// it, or for a file the path or base name. "apt:curl" is not named by
+// "curl is deprecated", which leaves out the manager.
+func names(text, subject string) bool {
+	if strings.Contains(text, subject) {
+		return true
+	}
+	words := func(s string) []string {
+		return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return strings.ContainsRune(" \t:/,;()\"'`", r) })
+	}
+	want := words(subject)
+	if len(want) > 0 && (strings.HasPrefix(subject, "/") || strings.HasPrefix(subject, "~/")) {
+		want = want[len(want)-1:]
+	}
+	have := words(text)
+	for _, w := range want {
+		if !slices.Contains(have, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // List prints one line per finding: severity, check, subject and message.

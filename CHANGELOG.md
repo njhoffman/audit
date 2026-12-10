@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Collapsed reports name what each finding is about when its message does not: outdated packages show their manager and name (`apt:google-chrome-stable  158.0.8127.88-1 -> 159.0.8154.58-1 (major)`), failed services their unit.
+
 ## [0.70.1] - 2026-11-27
 
 ### Changed

@@ -11,7 +11,7 @@ Refreshed 2026-10-22 against the current working tree. Checked items may be
 implemented but not released yet. Issues below are based on source review;
 suggestions describe proposed behavior rather than existing guarantees.
 
-Reviewed: 2026-11-27
+Reviewed: 2026-12-10
 
 ## 11. Tips
 
@@ -59,6 +59,16 @@ them from being noise (one per check, dismissable like ignore rules).
   `claude` and `codex` report usage differently (rate-limit info in session
   output, cost per call in our cache); the cost summed from `llm_cache` is a
   fallback that only counts audit's own calls.
+
+## 13. Review of 2026-12-10
+
+- [ ] **Move the terminal UI to the charm v2 modules.** (p3) [chore] (added 2026-12-10) The
+  github.com/charmbracelet bubbles, bubbletea, glamour, lipgloss and log
+  modules in go.mod are marked deprecated in favor of charm.land/*/v2 (`go
+  list -m -u`), so fixes will stop reaching v1. It is a breaking API change
+  for internal/tui, internal/render and internal/log, and CLAUDE.md names
+  the old log path; move all five in one change, with a look at the
+  dashboard.
 
 ## Completed
 

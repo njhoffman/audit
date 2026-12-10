@@ -435,12 +435,35 @@ func TestReportCollapsed(t *testing.T) {
 		Hint: "Run shellcheck", Details: []string{"line 1"}})
 	p.Report(r, ReportOptions{})
 	out := b.String()
-	if !strings.Contains(out, "  ● shell.shellcheck  shellcheck reports 5 problems in ~/.s…") {
+	if !strings.Contains(out, "  ● shell.shellcheck  ~/x  shellcheck reports 5 problems in…") {
 		t.Errorf("collapsed line missing or not cut to the width:\n%s", out)
 	}
 	for _, gone := range []string{"hint:", "- line 1", "key "} {
 		if strings.Contains(out, gone) {
 			t.Errorf("collapsed report shows %q:\n%s", gone, out)
+		}
+	}
+}
+
+func TestCollapsedLineNamesSubject(t *testing.T) {
+	p, _ := printer(0)
+	p.Home = "/home/u"
+	for _, c := range []struct{ subject, message, want string }{
+		{"apt:chrome", "158.0-1 -> 159.0-1 (major)", "apt:chrome  158.0-1 -> 159.0-1 (major)"},
+		{"uv:ruff", "0.1 -> 0.2 (minor)\nmore", "uv:ruff  0.1 -> 0.2 (minor)"},
+		{"pnpm:tsc", "tsc is deprecated", "pnpm:tsc  tsc is deprecated"},
+		{"gh:ok", "okay (patch)", "gh:ok  okay (patch)"},
+		{"system/x.service", "failed: Result=exit-code", "system/x.service  failed: Result=exit-code"},
+		{"bash ll", "bash alias ll runs eza", "bash alias ll runs eza"},
+		{"/home/u/.cache/x", "~/.cache/x takes 2 GB", "~/.cache/x takes 2 GB"},
+		{"/home/u/bin/a.sh", "a.sh: not executable", "a.sh: not executable"},
+		{"/home/u/bin/a.sh", "not executable", "~/bin/a.sh  not executable"},
+		{"", "nothing to name", "nothing to name"},
+		{"only", "", "only"},
+	} {
+		got := p.findingLine(finding.Finding{Check: "c.d", Severity: finding.Info, Subject: c.subject, Message: c.message})
+		if want := "  ○ c.d  " + c.want; got != want {
+			t.Errorf("%q, %q:\n got %q\nwant %q", c.subject, c.message, got, want)
 		}
 	}
 }
