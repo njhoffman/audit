@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -47,8 +48,8 @@ func TestOverviewRequest(t *testing.T) {
 }
 
 func TestSuggestions(t *testing.T) {
-	req := SuggestionsRequest(overview(), 0)
-	if req.Schema != suggestionSchema || !strings.Contains(req.System, "NOT already covered by an open task") {
+	req := SuggestionsRequest(overview(), []string{"system", "repos"}, 0)
+	if !strings.Contains(req.Schema, `"enum":["system","repos","general"]`) || !json.Valid([]byte(req.Schema)) || !strings.Contains(req.System, "NOT already covered by an open task") {
 		t.Errorf("suggestions request: %+v", req)
 	}
 	ts := SuggestedTodos(Suggestions{Suggestions: []Suggestion{

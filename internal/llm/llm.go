@@ -18,6 +18,7 @@ import (
 
 	"github.com/njhoffman/audit/internal/exec"
 	"github.com/njhoffman/audit/internal/finding"
+	"github.com/njhoffman/audit/internal/plain"
 	"github.com/njhoffman/audit/internal/run"
 	"github.com/njhoffman/audit/internal/store"
 )
@@ -32,6 +33,12 @@ const (
 type Cache interface {
 	CacheGet(ctx context.Context, hash string) (*store.CachedResponse, error)
 	CachePut(ctx context.Context, hash string, c store.CachedResponse) error
+}
+
+// CallLog records every answered call, cached answers aside. A Cache that
+// implements it (*store.Store does) gets them.
+type CallLog interface {
+	RecordAICall(ctx context.Context, c store.AICall) error
 }
 
 // Client runs an AI CLI.
@@ -119,6 +126,12 @@ type cliResult struct {
 // runs the CLI: claude with tools disabled, codex in its read-only sandbox
 // from an empty directory. The prompt goes on stdin.
 func (c *Client) Ask(ctx context.Context, req Request, refresh bool) (*Response, error) {
+	return c.ask(ctx, req, refresh, func(string) error { return nil })
+}
+
+// ask is Ask with a check of the answer: one that fails is returned with
+// the error and not cached, and a cached one that fails is asked again.
+func (c *Client) ask(ctx context.Context, req Request, refresh bool, check func(text string) error) (*Response, error) {
 	now := time.Now
 	if c.Now != nil {
 		now = c.Now
@@ -129,7 +142,7 @@ func (c *Client) Ask(ctx context.Context, req Request, refresh bool) (*Response,
 		if err != nil {
 			return nil, fmt.Errorf("read ai cache: %w", err)
 		}
-		if hit != nil {
+		if hit != nil && check(hit.Text) == nil {
 			return &Response{Text: hit.Text, Model: hit.Model, CostUSD: hit.CostUSD, Cached: true, CreatedAt: hit.CreatedAt}, nil
 		}
 	}
@@ -149,8 +162,17 @@ func (c *Client) Ask(ctx context.Context, req Request, refresh bool) (*Response,
 	if c.provider() != Claude {
 		resp.Model = c.Label()
 	}
+	resp.Text = plain.Text(resp.Text)
 	if resp.Text == "" {
 		return nil, errors.New("empty response from " + c.command())
+	}
+	if l, ok := c.Cache.(CallLog); ok {
+		if err := l.RecordAICall(ctx, store.AICall{At: resp.CreatedAt, Provider: c.provider(), Model: resp.Model, CostUSD: resp.CostUSD}); err != nil {
+			return resp, fmt.Errorf("record the ai call: %w", err)
+		}
+	}
+	if err := check(resp.Text); err != nil {
+		return resp, err
 	}
 	if c.Cache != nil {
 		err := c.Cache.CachePut(ctx, hash, store.CachedResponse{Model: resp.Model, Text: resp.Text,
@@ -168,7 +190,7 @@ func (c *Client) Cached(ctx context.Context, req Request) (*Response, error) {
 		return nil, nil
 	}
 	hit, err := c.Cache.CacheGet(ctx, c.Hash(req))
-	if err != nil || hit == nil {
+	if err != nil || hit == nil || req.Schema != "" && !json.Valid([]byte(stripFence(hit.Text))) {
 		return nil, err
 	}
 	return &Response{Text: hit.Text, Model: hit.Model, CostUSD: hit.CostUSD, Cached: true, CreatedAt: hit.CreatedAt}, nil
@@ -179,14 +201,12 @@ func (c *Client) AskJSON(ctx context.Context, req Request, refresh bool, v any) 
 	if req.Schema == "" {
 		return nil, errors.New("AskJSON needs a schema")
 	}
-	resp, err := c.Ask(ctx, req, refresh)
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal([]byte(stripFence(resp.Text)), v); err != nil {
-		return resp, fmt.Errorf("%s did not answer with the expected JSON: %w", c.command(), err)
-	}
-	return resp, nil
+	return c.ask(ctx, req, refresh, func(text string) error {
+		if err := json.Unmarshal([]byte(stripFence(text)), v); err != nil {
+			return fmt.Errorf("%s did not answer with the expected JSON: %w", c.command(), err)
+		}
+		return nil
+	})
 }
 
 // stripFence removes a markdown code fence around a JSON answer.

@@ -739,6 +739,7 @@ func unloaded(s *State) []finding.Finding {
 				plural(len(names), "", "s"), d, plural(len(names), "is", "are")),
 			Hint: "Deferred loaders (zinit turbo, plugin managers) run after the first prompt and are not traced; " +
 				"anything else here is unused or a stray copy.",
+			Group: &finding.Group{ID: "scripts", Rollup: true, Title: "Review the scripts in {n} startup folder{s} no shell sources"},
 		})
 	}
 	return out

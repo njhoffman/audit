@@ -12,7 +12,7 @@ import (
 )
 
 const metaCols = `manager, id, registry, latest, latest_at, installed, installed_yanked, installed_at, deprecated, archived,
-	description, repo, homepage, license, keywords, checked_at, described_at, tagged_at, error`
+	description, repo, homepage, license, keywords, checked_at, described_at, tagged_at, error, pushed_at`
 
 // PackageMeta returns every cached registry entry by packages.Meta.Key.
 func (s *Store) PackageMeta(ctx context.Context) (map[string]packages.Meta, error) {
@@ -24,14 +24,14 @@ func (s *Store) PackageMeta(ctx context.Context) (map[string]packages.Meta, erro
 	out := map[string]packages.Meta{}
 	for rows.Next() {
 		var m packages.Meta
-		var latestAt, installedAt, keywords, checked, described, tagged string
+		var latestAt, installedAt, keywords, checked, described, tagged, pushed string
 		if err := rows.Scan(&m.Manager, &m.ID, &m.Registry, &m.Latest, &latestAt, &m.Installed, &m.InstalledYanked, &installedAt,
 			&m.Deprecated, &m.Archived, &m.Description, &m.Repo, &m.Homepage, &m.License, &keywords,
-			&checked, &described, &tagged, &m.Error); err != nil {
+			&checked, &described, &tagged, &m.Error, &pushed); err != nil {
 			return nil, err
 		}
 		m.LatestAt, m.CheckedAt, m.DescribedAt, m.TaggedAt = parseTS(latestAt), parseTS(checked), parseTS(described), parseTS(tagged)
-		m.InstalledAt = parseTS(installedAt)
+		m.InstalledAt, m.PushedAt = parseTS(installedAt), parseTS(pushed)
 		_ = json.Unmarshal([]byte(keywords), &m.Keywords)
 		if len(m.Keywords) == 0 {
 			m.Keywords = nil
@@ -49,7 +49,7 @@ func (s *Store) SavePackageMeta(ctx context.Context, ms []packages.Meta) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	stmt, err := tx.PrepareContext(ctx, `INSERT OR REPLACE INTO package_meta(`+metaCols+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func (s *Store) SavePackageMeta(ctx context.Context, ms []packages.Meta) error {
 		}
 		if _, err := stmt.ExecContext(ctx, m.Manager, m.ID, m.Registry, m.Latest, fmtTime(m.LatestAt), m.Installed,
 			m.InstalledYanked, fmtTime(m.InstalledAt), m.Deprecated, m.Archived, m.Description, m.Repo, m.Homepage, m.License, mustJSON(kw),
-			fmtTime(m.CheckedAt), fmtTime(m.DescribedAt), fmtTime(m.TaggedAt), m.Error); err != nil {
+			fmtTime(m.CheckedAt), fmtTime(m.DescribedAt), fmtTime(m.TaggedAt), m.Error, fmtTime(m.PushedAt)); err != nil {
 			return fmt.Errorf("save meta %s: %w", m.Key(), err)
 		}
 	}

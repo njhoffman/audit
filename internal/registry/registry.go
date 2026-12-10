@@ -178,6 +178,26 @@ func (c *Client) gh(ctx context.Context, path string, v any) error {
 // where they cost an extra request; described reports whether they were
 // filled, so the caller keeps the cached ones otherwise.
 func (c *Client) Lookup(ctx context.Context, p packages.Package, prev *packages.Meta, describe bool) (m packages.Meta, described bool, err error) {
+	m, described, err = c.lookup(ctx, p, prev, describe)
+	if err != nil || !described || !m.PushedAt.IsZero() || m.LatestAt.IsZero() || time.Since(m.LatestAt) < quietAfter {
+		return m, described, err
+	}
+	// No release for long: whether work goes on in its repository says if it
+	// is still maintained. A failure only leaves that unknown.
+	if repo := githubRepo(m.Repo); repo != "" {
+		var r ghRepo
+		if c.gh(ctx, "repos/"+repo, &r) == nil {
+			m.PushedAt, m.Archived = parseTime(r.PushedAt), m.Archived || r.Archived
+		}
+	}
+	return m, described, nil
+}
+
+// quietAfter is how old a latest release is before the repository's last
+// push is looked up too.
+const quietAfter = 365 * 24 * time.Hour
+
+func (c *Client) lookup(ctx context.Context, p packages.Package, prev *packages.Meta, describe bool) (m packages.Meta, described bool, err error) {
 	switch p.Registry() {
 	case packages.RegistryPyPI:
 		m, err = c.pypi(ctx, p)
@@ -686,6 +706,7 @@ type ghRepo struct {
 	} `json:"license"`
 	Topics   []string `json:"topics"`
 	Archived bool     `json:"archived"`
+	PushedAt string   `json:"pushed_at"`
 }
 
 func (c *Client) describeGitHub(ctx context.Context, repo string, m *packages.Meta) error {
@@ -694,6 +715,7 @@ func (c *Client) describeGitHub(ctx context.Context, repo string, m *packages.Me
 		return notFound(err, "GitHub")
 	}
 	m.Description, m.Homepage, m.Keywords, m.Archived = oneLine(r.Description), r.Homepage, r.Topics, r.Archived
+	m.PushedAt = parseTime(r.PushedAt)
 	if r.HTMLURL != "" {
 		m.Repo = r.HTMLURL
 	}

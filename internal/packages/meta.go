@@ -103,6 +103,9 @@ type Meta struct {
 	// InstalledAt is when the installed version was released, where the
 	// registry dates every version (PyPI, npm, crates.io).
 	InstalledAt time.Time `json:"installed_at,omitzero"`
+	// PushedAt is the last push to its GitHub repository, looked up when
+	// the latest release is over a year old.
+	PushedAt time.Time `json:"pushed_at,omitzero"`
 	// Deprecated holds the registry's deprecation message ("" when none).
 	Deprecated  string    `json:"deprecated,omitempty"`
 	Archived    bool      `json:"archived,omitempty"`

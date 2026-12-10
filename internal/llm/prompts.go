@@ -3,6 +3,7 @@ package llm
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/njhoffman/audit/internal/finding"
@@ -12,8 +13,8 @@ import (
 )
 
 const workstation = "You help the owner of a single Linux workstation act on the results of `audit`, a tool that " +
-	"scans the system (processes, services, users, logs, program configs), the shell environment and the " +
-	"user-level package managers and runtimes. "
+	"scans the system (processes, services, users, logs, storage, security), the shell environment, packages and " +
+	"runtimes, git repositories, disk use, backups, containers, config files, scripts, AI tooling and shell history. "
 
 func levelText(level string) string {
 	switch NormalizeLevel(level) {
@@ -147,20 +148,26 @@ type Suggestions struct {
 }
 
 // suggestionSchema is strict (every property required, no extras) because
-// codex's structured output demands it.
-const suggestionSchema = `{"type":"object","additionalProperties":false,"required":["suggestions"],
+// codex's structured output demands it. commands are the audit commands a
+// suggestion may concern, besides general.
+func suggestionSchema(commands []string) string {
+	b, _ := json.Marshal(append(slices.Clone(commands), "general"))
+	return strings.Replace(suggestionSchemaText, "COMMANDS", string(b), 1)
+}
+
+const suggestionSchemaText = `{"type":"object","additionalProperties":false,"required":["suggestions"],
 "properties":{"suggestions":{"type":"array","items":{"type":"object","additionalProperties":false,
 "required":["title","priority","command","details","fix","related"],
 "properties":{"title":{"type":"string"},
 "priority":{"type":"string","enum":["high","medium","low","suggestion"]},
-"command":{"type":"string","enum":["system","environment","packages","general"]},
+"command":{"type":"string","enum":COMMANDS},
 "details":{"type":"array","items":{"type":"string"}},
 "fix":{"type":"string"},
 "related":{"type":"array","items":{"type":"string"}}}}}}}`
 
 // SuggestionsRequest asks for improvements the checks do not already track
 // as tasks, as structured suggestions.
-func SuggestionsRequest(in OverviewInput, maxDetails int) Request {
+func SuggestionsRequest(in OverviewInput, commands []string, maxDetails int) Request {
 	sys := workstation + "You receive the latest results of every audit command, the open tasks and any failed " +
 		"updates as JSON. Propose at most 10 concrete tasks that are NOT already covered by an open task: " +
 		"fixes for root causes shared by several findings, errors whose cause the findings imply, and " +
@@ -168,7 +175,7 @@ func SuggestionsRequest(in OverviewInput, maxDetails int) Request {
 		"priority, the audit command it concerns (or general), detail lines with the evidence, a fix (shell " +
 		"commands or config edits, empty when there is none), and related check names or task ids as #id. " +
 		"Return an empty list when nothing is worth adding. Do not use emojis."
-	return Request{System: sys, Schema: suggestionSchema,
+	return Request{System: sys, Schema: suggestionSchema(commands),
 		Prompt: "Suggest tasks for this workstation.\n\n" + overviewPayload(in, maxDetails)}
 }
 

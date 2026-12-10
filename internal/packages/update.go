@@ -53,7 +53,7 @@ func UpdateCommand(p Package) []string {
 		if p.Ident == "" {
 			return nil
 		}
-		return []string{SelfCommand, "packages", "bins", "install", p.Name}
+		return append(append([]string{SelfCommand}, SelfArgs...), "packages", "bins", "install", p.Name)
 	case "apt", "snap", "flatpak":
 		target := p.Name
 		if p.Manager == "flatpak" {
@@ -390,7 +390,7 @@ func RunUpdates(ctx context.Context, env *exec.Env, plan Plan, o RunOptions) []U
 				o.OnStart(it)
 			}
 			start := time.Now()
-			res := env.Run(ctx, it.Command[0], it.Command[1:], exec.Options{Timeout: o.Timeout})
+			res := env.Run(ctx, it.Command[0], it.Command[1:], exec.Options{Timeout: o.Timeout, Grace: exec.InstallGrace})
 			r.Duration, r.Code = time.Since(start), res.Code
 			switch {
 			case ctx.Err() != nil:

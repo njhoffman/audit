@@ -212,13 +212,16 @@ func unmaintained(s *State) []finding.Finding {
 	}
 	var out []finding.Finding
 	for _, it := range s.withMeta() {
-		if it.Meta.LatestAt.IsZero() || it.Meta.Archived || it.Meta.Deprecated != "" || s.Now.Sub(it.Meta.LatestAt) < s.UnmaintainedAfter {
+		if it.Meta.LatestAt.IsZero() || it.Meta.Archived || it.Meta.Deprecated != "" || s.Now.Sub(it.Meta.LatestAt) < s.UnmaintainedAfter ||
+			s.Now.Sub(it.Meta.PushedAt) < s.UnmaintainedAfter {
 			continue
 		}
 		out = append(out, finding.Finding{
 			Kind: finding.Suggestion, Severity: finding.Info, Subject: subject(it.Package),
 			Message: fmt.Sprintf("%s has had no release since %s (latest %s)", it.Name, it.Meta.LatestAt.UTC().Format(time.DateOnly), it.Meta.Latest),
 			Hint:    "Check whether it is still maintained, or set packages.registry.unmaintained_after.",
+			Group: &finding.Group{ID: "unmaintained", Rollup: true, Title: "Review {n} package{s} without a recent release",
+				Hint: "Replace the ones no longer maintained, or set packages.registry.unmaintained_after."},
 		})
 	}
 	return out

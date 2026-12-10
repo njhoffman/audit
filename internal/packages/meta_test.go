@@ -207,7 +207,7 @@ func TestRegistryChecks(t *testing.T) {
 		Meta{Manager: "pnpm", ID: "request", Latest: "2.88.2", Deprecated: "request has been deprecated",
 			LatestAt: now.Add(-6 * year)},
 		Meta{Manager: "pnpm", ID: "local", Latest: "9.0.0"},
-		Meta{Manager: "uv", ID: "ruff", Latest: "0.9.5"},
+		Meta{Manager: "uv", ID: "ruff", Latest: "0.9.5", LatestAt: now.Add(-4 * year), PushedAt: now.Add(-year / 12)},
 		Meta{Manager: "uv", ID: "old", Latest: "1.0", LatestAt: now.Add(-4 * year)},
 		Meta{Manager: "cargo", ID: "yanked", Latest: "1.2.1", Installed: "1.2.0", InstalledYanked: true},
 		Meta{Manager: "gh", ID: "a/gh-arch", Latest: "v1.0.0", Archived: true, Repo: "https://github.com/a/gh-arch",
@@ -255,7 +255,7 @@ func TestRegistryChecks(t *testing.T) {
 				t.Errorf("go hint: %q", f.Hint)
 			}
 		case "uv:old " + CheckUnmaintained:
-			if f.Kind != finding.Suggestion || !strings.Contains(f.Message, "no release since 2022-") {
+			if f.Kind != finding.Suggestion || !strings.Contains(f.Message, "no release since 2022-") || f.Group == nil || !f.Group.Rollup {
 				t.Errorf("unmaintained: %+v", f)
 			}
 		}

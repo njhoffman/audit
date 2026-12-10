@@ -21,8 +21,9 @@ import (
 	"github.com/njhoffman/audit/internal/todo"
 )
 
-// schemaVersion 2 added update_items.kind.
-const schemaVersion = 3
+// schemaVersion 2 added update_items.kind, 3 package_meta.installed_at, 4
+// package_meta.pushed_at and ai_calls.
+const schemaVersion = 4
 
 const schema = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -90,6 +91,7 @@ CREATE TABLE IF NOT EXISTS package_meta (
 	described_at TEXT NOT NULL DEFAULT '',
 	tagged_at TEXT NOT NULL DEFAULT '',
 	error TEXT NOT NULL DEFAULT '',
+	pushed_at TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (manager, id)
 );
 CREATE TABLE IF NOT EXISTS package_tags (
@@ -159,6 +161,13 @@ CREATE TABLE IF NOT EXISTS llm_cache (
 	cost_usd REAL NOT NULL DEFAULT 0,
 	created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ai_calls (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	at TEXT NOT NULL,
+	provider TEXT NOT NULL,
+	model TEXT NOT NULL DEFAULT '',
+	cost_usd REAL NOT NULL DEFAULT 0
+);
 `
 
 // Store is an open audit database. Its tables are created with IF NOT EXISTS,
@@ -214,6 +223,7 @@ func checkVersion(db *sql.DB) error {
 var migrations = []func(*sql.Tx) error{
 	migrateV2,
 	migrateV3,
+	migrateV4,
 }
 
 func migrate(db *sql.DB, from int, steps []func(*sql.Tx) error) error {
@@ -256,6 +266,17 @@ func migrateV2(tx *sql.Tx) error {
 // installed version.
 func migrateV3(tx *sql.Tx) error {
 	return addColumn(tx, "package_meta", "installed_at", "TEXT NOT NULL DEFAULT ''")
+}
+
+// migrateV4 adds package_meta.pushed_at, and starts the list of AI calls
+// with what the cache knows of them.
+func migrateV4(tx *sql.Tx) error {
+	if err := addColumn(tx, "package_meta", "pushed_at", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO ai_calls(at, provider, model, cost_usd)
+		SELECT created_at, CASE WHEN model LIKE 'codex%' THEN 'codex' ELSE 'claude' END, model, cost_usd FROM llm_cache`)
+	return err
 }
 
 // addColumn adds column to table unless the current schema already
@@ -370,13 +391,15 @@ func (s *Store) UpdateAnalysis(ctx context.Context, runID int64, a *run.Analysis
 	return err
 }
 
-// Prune keeps the newest keep runs of command and deletes the rest.
+// Prune keeps the newest keep runs of command in each scope and deletes
+// the rest, so narrow scans never push out the last full one.
 func (s *Store) Prune(ctx context.Context, command string, keep int) error {
 	if keep <= 0 {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM runs WHERE command=? AND id NOT IN
-		(SELECT id FROM runs WHERE command=? ORDER BY finished_at DESC, id DESC LIMIT ?)`, command, command, keep)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM runs WHERE command=? AND id IN
+		(SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY scope ORDER BY finished_at DESC, id DESC) AS n
+			FROM runs WHERE command=?) WHERE n > ?)`, command, command, keep)
 	return err
 }
 
@@ -744,10 +767,38 @@ func (s *Store) CachePut(ctx context.Context, hash string, c CachedResponse) err
 	return err
 }
 
-// AICostSince sums what the AI answers cached since t cost.
+// AICall is one answered AI call.
+type AICall struct {
+	At       time.Time
+	Provider string
+	Model    string
+	CostUSD  float64 // 0 when the provider does not say
+}
+
+// aiCallsKept is how long calls are listed.
+const aiCallsKept = 90 * 24 * time.Hour
+
+// RecordAICall adds a call to the list the daily caps are counted from.
+func (s *Store) RecordAICall(ctx context.Context, c AICall) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM ai_calls WHERE at < ?`, fmtTime(c.At.Add(-aiCallsKept))); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO ai_calls(at, provider, model, cost_usd) VALUES (?, ?, ?, ?)`,
+		fmtTime(c.At), c.Provider, c.Model, c.CostUSD)
+	return err
+}
+
+// AIUnpricedSince counts the AI calls since t that reported no cost.
+func (s *Store) AIUnpricedSince(ctx context.Context, t time.Time) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM ai_calls WHERE at >= ? AND cost_usd = 0`, fmtTime(t)).Scan(&n)
+	return n, err
+}
+
+// AICostSince sums what the AI calls since t cost.
 func (s *Store) AICostSince(ctx context.Context, t time.Time) (float64, error) {
 	var sum float64
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(cost_usd), 0) FROM llm_cache WHERE created_at >= ?`, fmtTime(t)).Scan(&sum)
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(cost_usd), 0) FROM ai_calls WHERE at >= ?`, fmtTime(t)).Scan(&sum)
 	return sum, err
 }
 

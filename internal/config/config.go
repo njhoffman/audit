@@ -295,8 +295,11 @@ type AIConfig struct {
 	// review whose points become ai.review suggestions; empty is off.
 	ReviewOnScan []string `mapstructure:"review_on_scan" yaml:"review_on_scan"`
 	// ReviewDailyUSD caps what those reviews may spend per day, counted
-	// from the AI cache; a cached answer costs nothing. 0 means no cap.
+	// over every AI call; a cached answer costs nothing. 0 means no cap.
 	ReviewDailyUSD float64 `mapstructure:"review_daily_usd" yaml:"review_daily_usd"`
+	// ReviewDailyCalls caps them by the day's calls that reported no cost,
+	// as codex's do; 0 means no cap.
+	ReviewDailyCalls int `mapstructure:"review_daily_calls" yaml:"review_daily_calls"`
 	// UsageLimit is the percent of a provider usage window (the session or
 	// the week) from which automatic reviews stop; 0 never stops them.
 	UsageLimit float64 `mapstructure:"usage_limit" yaml:"usage_limit"`
@@ -540,6 +543,7 @@ func defaults(v *viper.Viper) {
 	v.SetDefault("ai.commit_fixes", CommitAsk)
 	v.SetDefault("ai.review_on_scan", []string{})
 	v.SetDefault("ai.review_daily_usd", 1.0)
+	v.SetDefault("ai.review_daily_calls", 20)
 	v.SetDefault("ai.usage_limit", 90.0)
 	v.SetDefault("todo.closed_max_age", 90*24*time.Hour)
 	v.SetDefault("schedule.calendar", "daily")
@@ -822,6 +826,9 @@ func (c *Config) validate() error {
 	if c.AI.ReviewDailyUSD < 0 {
 		return fmt.Errorf("ai.review_daily_usd must be 0 (no cap) or more, got %g", c.AI.ReviewDailyUSD)
 	}
+	if c.AI.ReviewDailyCalls < 0 {
+		return fmt.Errorf("ai.review_daily_calls must be 0 (no cap) or more, got %d", c.AI.ReviewDailyCalls)
+	}
 	if c.AI.UsageLimit < 0 || c.AI.UsageLimit > 100 {
 		return fmt.Errorf("ai.usage_limit must be 0 (off) to 100, got %g", c.AI.UsageLimit)
 	}
@@ -953,7 +960,7 @@ const Template = `# audit configuration. Every value shown is the default; edit 
 # $VARS expanded. Empty means $XDG_DATA_HOME/audit (~/.local/share/audit).
 data_dir: ""
 
-# Saved runs kept per command.
+# Saved runs kept per command and scope.
 history: 20
 
 # Disable colors (also off when NO_COLOR is set or output is not a terminal).
@@ -1127,9 +1134,11 @@ ai:
   # ai.review suggestions (lowest priority), dropped when a finding already
   # covers their subject. An unchanged result set is answered from the
   # cache for free; new calls stop for the day once review_daily_usd is
-  # spent (0: no cap). e.g. [system, configs]
+  # spent, or review_daily_calls calls reported no cost, as codex's do
+  # (0: no cap). e.g. [system, configs]
   review_on_scan: []
   review_daily_usd: 1.0
+  review_daily_calls: 20
   # Automatic reviews (those, and schedule.ai's) also stop once this percent
   # of the provider's session or week is used (0: never). The dashboard and
   # AI commands show the usage, read from ccstatusline's cache for claude and
@@ -1141,7 +1150,7 @@ system:
   journal: "-p 4 -b -n 500 --no-pager"
   # Log sources: boot, dmesg, journal, auth, kern, misc.
   logs: [boot, dmesg, journal]
-  # Lines read per log source, and normalized patterns reported per source.
+  # Newest lines read per log source, and normalized patterns reported per source.
   log_max_lines: 5000
   log_patterns: 10
   # Program configurations to check.
@@ -1244,7 +1253,7 @@ scripts:
   max_depth: 2
   exclude: [.git, node_modules, __pycache__, venv, .venv]
   max_kb: 512           # larger files are not treated as scripts
-  stale_after: 17520h   # a broken script unchanged this long is reported as dead
+  stale_after: 17520h   # a script with no interpreter, unchanged this long, is reported as dead
 
 configs:
   # Walked for json, jsonc, yaml, toml, ini and xml files to parse.

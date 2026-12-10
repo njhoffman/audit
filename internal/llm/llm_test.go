@@ -19,6 +19,12 @@ type memCache struct {
 	m      map[string]store.CachedResponse
 	getErr error
 	puts   int
+	calls  []store.AICall
+}
+
+func (c *memCache) RecordAICall(_ context.Context, a store.AICall) error {
+	c.calls = append(c.calls, a)
+	return nil
 }
 
 func (c *memCache) CacheGet(_ context.Context, hash string) (*store.CachedResponse, error) {
@@ -268,13 +274,13 @@ func TestAskJSON(t *testing.T) {
 		"claude", "-p")
 	c := client(f, nil)
 	var s Suggestions
-	if _, err := c.AskJSON(context.Background(), Request{Prompt: "p", Schema: suggestionSchema}, false, &s); err != nil {
+	if _, err := c.AskJSON(context.Background(), Request{Prompt: "p", Schema: suggestionSchema([]string{"system"})}, false, &s); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.Suggestions) != 1 || s.Suggestions[0].Fix != "run x" {
 		t.Errorf("structured_output wins over result: %+v", s)
 	}
-	if !strings.Contains(strings.Join(f.Calls[0], " "), "--json-schema "+suggestionSchema) {
+	if !strings.Contains(strings.Join(f.Calls[0], " "), "--json-schema "+suggestionSchema([]string{"system"})) {
 		t.Errorf("schema passed: %v", f.Calls[0])
 	}
 
@@ -309,5 +315,37 @@ func TestSessionCommand(t *testing.T) {
 	c = (&Client{Provider: Codex, Command: "/opt/codex"}).SessionCommand(context.Background(), "fix")
 	if got := strings.Join(c.Args, "|"); got != "/opt/codex|--|fix" {
 		t.Errorf("codex args: %s", got)
+	}
+}
+
+// Malformed JSON is paid for but never cached, and one cached by an
+// earlier version is asked again.
+func TestAskJSONCachesOnlyWhatDecodes(t *testing.T) {
+	f := &exec.Fake{}
+	f.AddOutput("no json here", "codex")
+	cache := &memCache{}
+	c := &Client{Runner: f, Provider: Codex, Cache: cache, Now: func() time.Time { return now }}
+	req := Request{Prompt: "p", Schema: "{}"}
+	var v map[string]any
+	if _, err := c.AskJSON(context.Background(), req, false, &v); err == nil || cache.puts != 0 || len(cache.calls) != 1 {
+		t.Errorf("not cached, but counted: %v, %d put(s), %d call(s)", err, cache.puts, len(cache.calls))
+	}
+	if a := cache.calls[0]; a.Provider != Codex || !a.At.Equal(now) {
+		t.Errorf("call: %+v", a)
+	}
+	_ = cache.CachePut(context.Background(), c.Hash(req), store.CachedResponse{Text: "still no json"})
+	if hit, err := c.Cached(context.Background(), req); hit != nil || err != nil {
+		t.Errorf("a malformed cached answer is none: %+v %v", hit, err)
+	}
+	f = &exec.Fake{}
+	f.AddOutput(`{"a":1}`, "codex")
+	c.Runner = f
+	for range 2 {
+		if _, err := c.AskJSON(context.Background(), req, false, &v); err != nil || v["a"] != 1.0 {
+			t.Errorf("asked again: %v %v", err, v)
+		}
+	}
+	if len(f.Calls) != 1 || len(cache.calls) != 2 {
+		t.Errorf("then cached: %d run(s), %d recorded", len(f.Calls), len(cache.calls))
 	}
 }

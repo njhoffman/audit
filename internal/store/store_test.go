@@ -118,6 +118,26 @@ func TestHistoryLatestAndPrune(t *testing.T) {
 	if len(latest) != 2 || latest["packages"].Counts[finding.Error] != 1 || latest["system"].Counts.Total() != 3 {
 		t.Errorf("latest wrong: %+v", latest)
 	}
+	full := sampleRun("repos", base)
+	if err := s.SaveRun(ctx, full); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i < 4; i++ {
+		r := sampleRun("repos", base.Add(time.Duration(i)*time.Hour))
+		r.Scope = "narrow"
+		if err := s.SaveRun(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Prune(ctx, "repos", 2); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := s.LatestRun(ctx, "repos", ""); err != nil || r == nil || r.ID != full.ID {
+		t.Errorf("narrow runs never push out the full one: %+v %v", r, err)
+	}
+	if r, _ := s.History(ctx, "repos", 0); len(r) != 3 {
+		t.Errorf("the newest 2 of each scope: %d", len(r))
+	}
 	if err := s.Prune(ctx, "system", 2); err != nil {
 		t.Fatal(err)
 	}
@@ -601,4 +621,67 @@ func mustTodo(t *testing.T, s *Store, key string) todo.Todo {
 	}
 	t.Fatalf("no task %s", key)
 	return todo.Todo{}
+}
+
+// Every call counts against the daily caps, however often its answer was
+// replaced in the cache.
+func TestAICalls(t *testing.T) {
+	s := open(t)
+	day := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for _, c := range []AICall{
+		{At: day.Add(-time.Hour), Provider: "claude", CostUSD: 5},
+		{At: day.Add(time.Hour), Provider: "claude", CostUSD: 0.5},
+		{At: day.Add(time.Hour), Provider: "claude", CostUSD: 0.5},
+		{At: day.Add(2 * time.Hour), Provider: "codex"},
+	} {
+		if err := s.RecordAICall(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if sum, err := s.AICostSince(ctx, day); err != nil || sum != 1 {
+		t.Errorf("spent today: %v %v", sum, err)
+	}
+	if n, err := s.AIUnpricedSince(ctx, day); err != nil || n != 1 {
+		t.Errorf("calls without a price: %v %v", n, err)
+	}
+	if err := s.RecordAICall(ctx, AICall{At: day.Add(365 * 24 * time.Hour), Provider: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	if sum, _ := s.AICostSince(ctx, time.Time{}); sum != 0 {
+		t.Errorf("old calls go: %v", sum)
+	}
+}
+
+func TestMigrateV3SeedsAICalls(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := s.CachePut(ctx, "h", CachedResponse{Model: "codex gpt", Text: "t", CostUSD: 0.25, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`UPDATE meta SET value='3' WHERE key='schema_version'`, `ALTER TABLE package_meta DROP COLUMN pushed_at`, `DROP TABLE ai_calls`} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = s.Close()
+	for range 2 {
+		if s, err = Open(path); err != nil {
+			t.Fatal(err)
+		}
+		if sum, err := s.AICostSince(ctx, now.Add(-time.Minute)); err != nil || sum != 0.25 {
+			t.Errorf("seeded once from the cache: %v %v", sum, err)
+		}
+		m := packages.Meta{Manager: "uv", ID: "x", PushedAt: now.UTC().Truncate(time.Second)}
+		if err := s.SavePackageMeta(ctx, []packages.Meta{m}); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.PackageMeta(ctx); !got["uv:x"].PushedAt.Equal(m.PushedAt) {
+			t.Errorf("pushed_at: %+v", got)
+		}
+		_ = s.Close()
+	}
 }

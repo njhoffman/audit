@@ -24,6 +24,9 @@ const BinsManager = "bins"
 // binaries); the CLI sets it to its own executable.
 var SelfCommand = "audit"
 
+// SelfArgs are global flags those commands pass on (-c FILE).
+var SelfArgs []string
+
 // TrackedBin is a loose binary whose origin the user registered.
 type TrackedBin struct {
 	Name string `json:"name"`
