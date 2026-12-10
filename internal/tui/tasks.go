@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -46,8 +47,19 @@ func (t *taskTable) line(i int) int {
 
 func (t *taskTable) lines() int { return t.line(len(t.tasks)-1) + 1 }
 
+// setRows replaces the rows. The cursor stays on its task, so a re-sort
+// never puts another one under the next key; when the task is gone it stays
+// on its row.
 func (t *taskTable) setRows(ts []todo.Todo, split int) {
+	at := -1
+	if sel := t.selected(); sel != nil {
+		id := sel.ID
+		at = slices.IndexFunc(ts, func(x todo.Todo) bool { return x.ID == id })
+	}
 	t.tasks, t.split = ts, split
+	if at >= 0 {
+		t.cursor = at
+	}
 	t.cursor = min(t.cursor, max(0, len(ts)-1))
 	t.follow()
 }
@@ -62,6 +74,9 @@ func (t *taskTable) move(n int) {
 	t.cursor = max(0, min(len(t.tasks)-1, t.cursor+n))
 	t.follow()
 }
+
+// reset forgets the selected task, for a list about to be reordered.
+func (t *taskTable) reset() { t.tasks, t.cursor, t.offset = nil, 0, 0 }
 
 func (t *taskTable) top() {
 	t.cursor = 0

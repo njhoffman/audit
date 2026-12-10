@@ -714,10 +714,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			if len(m.rows) > 0 {
 				m.first = m.rows[m.cursor].Command
 			}
-			m.table.top()
+			m.table.reset()
 		case screenReport:
 			m.first = m.reportCmd
-			m.table.top()
+			m.table.reset()
 		}
 		m.screen, m.standalone = screenTodos, false
 		m.layout()
@@ -1100,7 +1100,17 @@ func (m *Model) view() string {
 	b.WriteString("\n")
 	b.WriteString(m.statusLine() + "\n")
 	b.WriteString(faintStyle.Render(m.help()))
-	return b.String()
+	return fit(b.String(), m.height)
+}
+
+// fit drops lines above the status and help, the last two, when the screen
+// is taller than the terminal, which would cut those off.
+func fit(s string, height int) string {
+	lines := strings.Split(s, "\n")
+	if len(lines) <= height || height < 3 {
+		return s
+	}
+	return strings.Join(slices.Concat(lines[:height-2], lines[len(lines)-2:]), "\n")
 }
 
 func (m *Model) dashboardView() string {
@@ -1138,7 +1148,36 @@ func (m *Model) dashboardView() string {
 	header := "  " + pad("COMMAND", nameW) + "  " + pad("LAST RUN", 16) + "  " + pad("AGE", 8) + "  " + pad("FINDINGS", findW) +
 		"  " + render.CountSeparator + m.glyphs.Icon("tasks") + "OPEN TASKS"
 	b.WriteString(lipgloss.NewStyle().Bold(true).Render(header) + "\n")
-	for i, l := range lines {
+	// What fits between the title and the status, help and the blank line
+	// over them. The description goes first, then the usage, then the legend;
+	// after those the rows scroll.
+	legend, usage, desc := "", "", ""
+	if l := p.CountLegend(cc, nameW+2+16+2+8+2+findW+2); l != "" {
+		// The legend starts two columns in, like the rows past their marker,
+		// so its separator lines up with theirs.
+		legend = "\n  " + l + "\n"
+	}
+	if u := p.AIUsage(m.usage, m.usageLimit); u != "" {
+		usage = "  " + clip(u, m.width-2) + "\n"
+	}
+	if m.cursor < len(m.rows) {
+		if d := m.descriptions[m.rows[m.cursor].Command]; d != "" {
+			desc = "\n  " + faintStyle.Render(d) + "\n"
+		}
+	}
+	avail := m.height - 6 // title, blank, table header; blank, status, help
+	room := func() int { return avail - strings.Count(legend+usage+desc, "\n") }
+	for _, extra := range []*string{&desc, &usage, &legend} {
+		if room() < len(lines) {
+			*extra = ""
+		}
+	}
+	first, n := 0, min(len(lines), max(1, room()))
+	if n < len(lines) {
+		first = max(0, min(m.cursor-n/2, len(lines)-n))
+	}
+	for i := first; i < first+n; i++ {
+		l := lines[i]
 		marker := "  "
 		switch {
 		case m.busy == m.rows[i].Command:
@@ -1154,19 +1193,7 @@ func (m *Model) dashboardView() string {
 		}
 		b.WriteString(marker + name + "  " + pad(l.last, 16) + "  " + pad(l.age, 8) + "  " + pad(l.findings, findW) + "  " + l.tasks + "\n")
 	}
-	// The legend starts two columns in, like the rows past their marker, so
-	// its separator lines up with theirs.
-	if l := p.CountLegend(cc, nameW+2+16+2+8+2+findW+2); l != "" {
-		b.WriteString("\n  " + l + "\n")
-	}
-	if u := p.AIUsage(m.usage, m.usageLimit); u != "" {
-		b.WriteString("  " + clip(u, m.width-2) + "\n")
-	}
-	if m.cursor < len(m.rows) {
-		if d := m.descriptions[m.rows[m.cursor].Command]; d != "" {
-			b.WriteString("\n  " + faintStyle.Render(d) + "\n")
-		}
-	}
+	b.WriteString(legend + usage + desc)
 	return b.String()
 }
 
@@ -1214,15 +1241,17 @@ func clip(s string, width int) string {
 }
 
 func (m *Model) statusLine() string {
+	// One line: a longer one would push the help off the screen.
+	status := ansi.Truncate(strings.Join(strings.Fields(m.status), " "), max(1, m.width-2), "…")
 	switch {
-	case m.status == "":
+	case status == "":
 		return ""
 	case m.statusErr:
-		return errStyle.Render(m.status)
+		return errStyle.Render(status)
 	case m.busy != "":
-		return m.spinner.View() + " " + m.status
+		return m.spinner.View() + " " + status
 	}
-	return okStyle.Render(m.status)
+	return okStyle.Render(status)
 }
 
 func (m *Model) help() string {
