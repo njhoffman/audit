@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-10
+
 ### Added
 
 - Tips: advice that answers no problem, in its own report section, not counted and without tasks. The first ones: startup lines that could load lazily, aliases scattered over many files, git options worth setting, and large caches on a nearly full disk. Ignore a tip like any finding (`tip.git_options`).
