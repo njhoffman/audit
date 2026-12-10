@@ -211,7 +211,7 @@ func (m *Model) packagesView() string {
 	for i := p.offset; i < end; i++ {
 		line := clip(row(lines[i]), m.width)
 		if i == p.cursor {
-			line = cursorStyle.Render(line)
+			line = m.cursorStyle().Render(line)
 		} else if p.rows[i].Gap.Behind() {
 			line = pr.GapStyle(p.rows[i]).Render(line)
 		}

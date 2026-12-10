@@ -549,7 +549,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.reportLoaded = true
 		return m, nil
 	case reportMsg:
-		if msg.command != m.reportCmd {
+		if m.screen != screenReport || msg.command != m.reportCmd {
 			return m, nil
 		}
 		switch {
@@ -613,7 +613,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case explainMsg:
 		m.busy = ""
-		if msg.id != m.explainID {
+		if m.screen != screenExplain || msg.id != m.explainID {
 			return m, nil
 		}
 		if msg.err != nil {
@@ -1058,6 +1058,15 @@ var (
 	cursorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("0")).Background(lipgloss.Color("12"))
 )
 
+// cursorStyle marks the selected row; without color only reverse video
+// shows.
+func (m *Model) cursorStyle() lipgloss.Style {
+	if m.noColor {
+		return lipgloss.NewStyle().Reverse(true)
+	}
+	return cursorStyle
+}
+
 // View draws the current screen over the whole terminal.
 func (m *Model) View() tea.View {
 	v := tea.NewView(m.view())
@@ -1187,7 +1196,7 @@ func (m *Model) dashboardView() string {
 		}
 		name := pad(l.name, nameW)
 		if i == m.cursor {
-			name = cursorStyle.Render(name)
+			name = m.cursorStyle().Render(name)
 		} else {
 			name = titleStyle.Render(name)
 		}
@@ -1221,7 +1230,7 @@ func (m *Model) todosView() string {
 	if len(m.tasks) == 0 {
 		b.WriteString(faintStyle.Render("\n  No tasks match.\n\n\n"))
 	} else {
-		b.WriteString(m.table.view(m.width, m.glyphs, m.home))
+		b.WriteString(m.table.view(m.width, m.glyphs, m.home, m.cursorStyle()))
 		sel := m.selected()
 		var hint, note string
 		if sel != nil {

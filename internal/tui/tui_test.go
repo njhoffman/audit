@@ -685,7 +685,7 @@ func TestTaskTableKeepsDividerAndCursorVisible(t *testing.T) {
 		t.Errorf("top clamps: cursor %d offset %d", tt.cursor, tt.offset)
 	}
 	tt.setRows(nil, 0)
-	if tt.selected() != nil || tt.view(80, render.UnicodeGlyphs, "") == "" {
+	if tt.selected() != nil || tt.view(80, render.UnicodeGlyphs, "", cursorStyle) == "" {
 		t.Error("an empty table selects nothing but still has a header")
 	}
 }

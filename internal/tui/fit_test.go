@@ -60,3 +60,32 @@ func TestCursorStaysOnItsTask(t *testing.T) {
 		t.Errorf("after a reset the cursor is on %d", got)
 	}
 }
+
+func TestLateAnswersStayOffOtherScreens(t *testing.T) {
+	f := newFake()
+	m := start(t, f)
+	key(t, m, "enter")
+	before := m.report.View()
+	m.explainID = 1
+	m.Update(explainMsg{1, "why", nil})
+	if m.screen != screenReport || m.report.View() != before {
+		t.Errorf("an explanation after esc replaces the report:\n%s", view(m))
+	}
+	m.screen = screenExplain
+	m.report.SetContent("why")
+	m.Update(reportMsg{command: m.reportCmd, text: "the report", ok: true})
+	if strings.Contains(m.report.View(), "the report") {
+		t.Error("a late report replaces the explanation")
+	}
+}
+
+func TestCursorShowsWithoutColor(t *testing.T) {
+	m := start(t, newFake(), WithoutColor())
+	if !strings.Contains(m.view(), "\x1b[7m") {
+		t.Error("dashboard: the selected row is in reverse video")
+	}
+	key(t, m, "t")
+	if m.screen != screenTodos || !strings.Contains(m.view(), "\x1b[7m") {
+		t.Errorf("tasks: the selected row is in reverse video: %q", m.view())
+	}
+}

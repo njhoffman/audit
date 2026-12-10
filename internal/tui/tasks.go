@@ -114,7 +114,7 @@ func (t *taskTable) selected() *todo.Todo {
 
 // view draws the header and the visible rows at width. The selected row is
 // one plain highlighted bar; the others are colored per cell.
-func (t *taskTable) view(width int, g render.Glyphs, home string) string {
+func (t *taskTable) view(width int, g render.Glyphs, home string, cursor lipgloss.Style) string {
 	p := render.NewProfile(io.Discard, colorprofile.TrueColor, 0)
 	titleW := max(10, width-idW-prioW-statusW-cmdW-4*gapW)
 	gap := strings.Repeat(" ", gapW)
@@ -135,7 +135,7 @@ func (t *taskTable) view(width int, g render.Glyphs, home string) string {
 		cells := []string{cell(fmt.Sprintf("%d", tk.ID), idW), cell(g.PriorityLabel(tk.Priority), prioW),
 			cell(tk.Status.Label(), statusW), cell(g.Icon(tk.Command)+tk.Command, cmdW), cell(render.Tilde(tk.Title, home), titleW)}
 		if i == t.cursor {
-			b.WriteString(cursorStyle.Render(ansi.Truncate(strings.Join(cells, gap), width, "")) + "\n")
+			b.WriteString(cursor.Render(ansi.Truncate(strings.Join(cells, gap), width, "")) + "\n")
 			continue
 		}
 		titleStyle := lipgloss.NewStyle()
