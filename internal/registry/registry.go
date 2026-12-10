@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -65,15 +66,26 @@ type Client struct {
 	// at most one request a second.
 	Intervals map[string]time.Duration
 
+	// Backoff is the wait before the first retry of a request the registry
+	// refused for now (429 or 5xx); it doubles for the next one.
+	Backoff time.Duration
+
 	mu   sync.Mutex
 	next map[string]time.Time
 }
+
+const (
+	maxTries = 3
+	// maxRetryWait is the longest a Retry-After is waited out; past it the
+	// lookup fails and the next scan tries again.
+	maxRetryWait = 20 * time.Second
+)
 
 // NewClient returns a client for the public registries.
 func NewClient(env *exec.Env, userAgent string, timeout time.Duration) *Client {
 	return &Client{
 		HTTP: &http.Client{Timeout: timeout}, UserAgent: userAgent, Base: DefaultBases(), Env: env, Timeout: timeout,
-		Intervals: map[string]time.Duration{"crates.io": time.Second},
+		Intervals: map[string]time.Duration{"crates.io": time.Second}, Backoff: time.Second,
 	}
 }
 
@@ -107,7 +119,56 @@ func (c *Client) wait(ctx context.Context, host string) error {
 	}
 }
 
+// get fetches rawURL, trying again when the registry is busy or limits the
+// rate.
 func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
+	backoff := c.Backoff
+	for try := 1; ; try++ {
+		body, err := c.getOnce(ctx, rawURL)
+		var busy *busyError
+		if !errors.As(err, &busy) || try == maxTries {
+			return body, err
+		}
+		pause := backoff
+		backoff *= 2
+		if busy.after > 0 {
+			pause = busy.after
+		}
+		deadline, limited := ctx.Deadline()
+		if pause > maxRetryWait || limited && time.Until(deadline) < pause {
+			return nil, err
+		}
+		t := time.NewTimer(pause)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return nil, err
+		case <-t.C:
+		}
+	}
+}
+
+// busyError is a registry asking to be asked later.
+type busyError struct {
+	host   string
+	status int
+	after  time.Duration // its Retry-After, 0 when it gave none
+}
+
+func (e *busyError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.host, e.status) }
+
+// retryAfter reads a Retry-After header: seconds or a date.
+func retryAfter(h string, now time.Time) time.Duration {
+	if n, err := strconv.Atoi(strings.TrimSpace(h)); err == nil {
+		return time.Duration(max(n, 0)) * time.Second
+	}
+	if at, err := http.ParseTime(h); err == nil {
+		return max(at.Sub(now), 0)
+	}
+	return 0
+}
+
+func (c *Client) getOnce(ctx context.Context, rawURL string) ([]byte, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, err
@@ -133,6 +194,8 @@ func (c *Client) get(ctx context.Context, rawURL string) ([]byte, error) {
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
 		return nil, ErrNotFound
+	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
+		return nil, &busyError{u.Host, resp.StatusCode, retryAfter(resp.Header.Get("Retry-After"), time.Now())}
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("%s: HTTP %d", u.Host, resp.StatusCode)
 	}

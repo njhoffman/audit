@@ -105,7 +105,7 @@ func programStat(pp packages.ProgramPackages, now time.Time) run.Stat {
 		latest, released := packages.LatestCells(*runs.Item, now)
 		switch {
 		case runs.Item.Gap != packages.GapCurrent && runs.Item.Gap != packages.GapUnknown && runs.Item.Gap != packages.GapAhead:
-			notes = append(notes, fmt.Sprintf("%s update to %s; audit packages update -M %s", runs.Item.Gap, latest, runs.Manager))
+			notes = append(notes, fmt.Sprintf("update to %s; audit packages update -M %s", latest, runs.Manager))
 		case latest != "" && latest != "unchecked":
 			notes = append(notes, "up to date")
 		}

@@ -191,7 +191,7 @@ func TestSystemProgramPackages(t *testing.T) {
 			stat = x.Value + " | " + x.Note
 		}
 	}
-	if !strings.HasPrefix(stat, "cron 3.0pl1-196 (apt) | patch update to 3.0pl1-197; audit packages update -M apt") ||
+	if !strings.HasPrefix(stat, "cron 3.0pl1-196 (apt) | update to 3.0pl1-197; audit packages update -M apt") ||
 		!strings.Contains(stat, "also "+filepath.Join(local, "cron")+": bins cron 4.1, shadowed") {
 		t.Errorf("stat %q", stat)
 	}

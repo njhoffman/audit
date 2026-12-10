@@ -87,3 +87,17 @@ func TestIsPrerelease(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalGap(t *testing.T) {
+	for _, c := range []struct {
+		installed, available string
+		want                 Gap
+	}{
+		{"1.0", "", GapCurrent}, {"1.0", "1.0", GapCurrent},
+		{"158.0.1-1", "159.0.2-1", GapUpdate}, {"1:2.0", "2:1.0", GapUpdate},
+	} {
+		if got := LocalGap(c.installed, c.available); got != c.want {
+			t.Errorf("LocalGap(%q, %q) = %q", c.installed, c.available, got)
+		}
+	}
+}

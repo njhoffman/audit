@@ -20,9 +20,8 @@ const (
 	GapAhead Gap = "ahead"
 	// GapUnknown means one of the versions could not be parsed.
 	GapUnknown Gap = ""
-	// GapUpdate is an update a system manager (apt, snap, flatpak) offers
-	// whose size the version strings do not tell: a new build, a snap
-	// revision, an unparseable Debian version.
+	// GapUpdate is an update without a level: one a system manager (apt,
+	// snap, flatpak) offers, or a new commit of an unreleased program.
 	GapUpdate Gap = "update"
 )
 
@@ -30,13 +29,11 @@ const (
 func (g Gap) Behind() bool { return g == GapPatch || g == GapMinor || g == GapMajor || g == GapUpdate }
 
 // LocalGap is the gap of a system package: the manager's word decides
-// whether it is behind, the versions only how far when they parse.
+// whether it is behind. It has no level: distributions vet their updates,
+// and epochs and build suffixes make the numbers misleading.
 func LocalGap(installed, available string) Gap {
 	if available == "" || available == installed {
 		return GapCurrent
-	}
-	if g := VersionGap("", installed, available); g.Behind() {
-		return g
 	}
 	return GapUpdate
 }
