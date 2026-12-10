@@ -99,18 +99,20 @@ func changedSince(b BuildDir) string {
 	return ""
 }
 
-// dupMismatch reports why target is no longer a copy of keep with the
-// scanned size, "" when it still is. Both are hashed, so a kept copy that
+// dupMismatch reports why target is no longer a copy of keep, "" when it
+// still is. Both are hashed, so a kept copy that
 // was edited or removed since the scan never leaves the others trashed.
-func dupMismatch(keep, target string, size int64) string {
+func dupMismatch(keep, target string) string {
+	if k, err := os.Lstat(keep); err == nil {
+		if t, err := os.Lstat(target); err == nil && os.SameFile(k, t) {
+			return "a hard link to " + keep + ", which frees nothing"
+		}
+	}
 	sum := func(p string) ([sha256.Size]byte, string) {
 		var zero [sha256.Size]byte
 		info, err := os.Lstat(p)
 		if err != nil || !info.Mode().IsRegular() {
 			return zero, "gone or no longer a regular file"
-		}
-		if info.Size() != size {
-			return zero, "size changed since the scan"
 		}
 		f, err := os.Open(p) // #nosec G304 -- a path from the user's own files scan
 		if err != nil {
@@ -268,7 +270,7 @@ func PlanClean(d Data, o CleanOptions) packages.Plan {
 				n := len(plan.Items)
 				trash(CatDuplicates, p, x.Bytes)
 				if len(plan.Items) > n && plan.Items[n].Skip == "" {
-					plan.Items[n].Skip = dupMismatch(x.Paths[0], p, x.Bytes)
+					plan.Items[n].Skip = dupMismatch(x.Paths[0], p)
 				}
 			}
 		}

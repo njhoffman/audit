@@ -150,6 +150,15 @@ func TestPlanCleanRechecksSavedScan(t *testing.T) {
 	if !strings.Contains(got[busy], "changed since the scan") || got[idle] != "" {
 		t.Errorf("a build dir used since the scan is skipped, an idle one kept: %v", got)
 	}
+	if err := os.Remove(same); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(keep, same); err != nil {
+		t.Fatal(err)
+	}
+	if got := skips(); !strings.Contains(got[same], "hard link") {
+		t.Errorf("a hard link frees nothing: %v", got)
+	}
 	if err := os.Remove(keep); err != nil {
 		t.Fatal(err)
 	}
@@ -171,5 +180,32 @@ func TestSafeResolvesSymlinkedParents(t *testing.T) {
 	}
 	if !o.Safe(filepath.Join(home, "proj/inside")) || !o.Safe(filepath.Join(home, "proj/link")) {
 		t.Error("a target inside the roots, or the link itself, is safe")
+	}
+}
+
+// What a scan calls duplicates, a plan made from it trashes: sizes that
+// are no multiple of a disk block included.
+func TestDuplicatesScanThenPlan(t *testing.T) {
+	home := t.TempDir()
+	body := []byte(strings.Repeat("0123456789", 12_345))
+	var paths []string
+	for _, n := range []string{"a.mkv", "b.mkv"} {
+		p := filepath.Join(home, n)
+		if err := os.WriteFile(p, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+	}
+	if err := os.Link(paths[0], filepath.Join(home, "c.mkv")); err != nil {
+		t.Fatal(err)
+	}
+	tr := Walk(ctx, WalkOptions{Roots: []string{home}, DupMin: 1000})
+	dups, _ := duplicates(ctx, tr.BySize, 1<<30)
+	if len(dups) != 1 || len(dups[0].Paths) != 2 {
+		t.Fatalf("two files, a third name for one: %+v", dups)
+	}
+	plan := PlanClean(Data{Dups: dups}, CleanOptions{Categories: []string{CatDuplicates}, Home: home, Roots: []string{home}})
+	if len(plan.Items) != 1 || plan.Items[0].Skip != "" {
+		t.Errorf("the copy is trashed: %+v", plan.Items)
 	}
 }

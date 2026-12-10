@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -395,8 +396,8 @@ func duplicates(ctx context.Context, bySize map[int64][]string, limit int64) ([]
 				}
 			}
 			for _, same := range byFull {
-				if len(same) > 1 {
-					sort.Strings(same)
+				sort.Strings(same)
+				if same = dropHardLinks(same); len(same) > 1 {
 					out = append(out, Dup{Bytes: size, Paths: same})
 				}
 			}
@@ -406,6 +407,22 @@ func duplicates(ctx context.Context, bySize map[int64][]string, limit int64) ([]
 		return out[i].Bytes*int64(len(out[i].Paths)) > out[j].Bytes*int64(len(out[j].Paths))
 	})
 	return out, false
+}
+
+// dropHardLinks keeps one path per file: hard links share their blocks, so
+// deleting one frees nothing.
+func dropHardLinks(paths []string) []string {
+	var out []string
+	var seen []os.FileInfo
+	for _, p := range paths {
+		info, err := os.Lstat(p)
+		if err != nil || slices.ContainsFunc(seen, func(s os.FileInfo) bool { return os.SameFile(s, info) }) {
+			continue
+		}
+		seen = append(seen, info)
+		out = append(out, p)
+	}
+	return out
 }
 
 // Normalize lowercases a name and keeps only letters and digits, so
