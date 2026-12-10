@@ -49,6 +49,7 @@ internal/store/         SQLite (modernc): runs, findings, tasks, package/repo/ru
                         descriptions, tracked bins, LLM cache; schema_version in meta
 internal/aiusage/       AI usage windows read from local files (ccstatusline's cache, codex session logs)
 internal/llm/           claude -p / codex exec client with prompt-hash cache; prompts for reviews, suggestions, explanations
+internal/plain/         strips terminal control codes from scanned text and AI answers
 internal/render/        terminal output (lipgloss, glamour)
 internal/htmlreport/    self-contained HTML reports, index and tasks page
 internal/taskserver/    tasks page served on 127.0.0.1 with a status/note API (per-run token, loopback Host check)

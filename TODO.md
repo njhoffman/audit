@@ -61,17 +61,17 @@ them from being noise (one per check, dismissable like ignore rules).
   task it owns, logs them as fixed and reopens them next scan. Let a scanner name the checks
   or managers it did not finish and leave their tasks alone, as scoped runs already do
   (`inScope`). Also: environment/scan.go drops shellcheck's failure silently.
-- [ ] **repos sync can push to a branch nobody chose.** (p2) [bug] (added 2026-12-10)
+- [x] **repos sync can push to a branch nobody chose.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   When GitHub's default branch changes and the old one still exists, `planRepo`
   (internal/repos/sync.go) renames the local branch and points it at the new default; the
   pull and push planned in the same sync then act on that branch. Rename only when origin's
   old branch is gone after a prune, and never pull or push in the same sync as a rename.
-- [ ] **repos sync's move and set-url side effects.** (p2) [bug] (added 2026-12-10)
+- [x] **repos sync's move and set-url side effects.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   internal/repos/sync.go: the symlink step runs even if the move failed, leaving a working
   link pointing nowhere; linked worktrees break when a clone moves (run `git worktree
   repair`); and set-url is built from a URL with its credentials stripped, so an origin with
   a token loses it.
-- [ ] **Narrow scans push out the last full run.** (p2) [bug] (added 2026-12-10)
+- [x] **Narrow scans push out the last full run.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   `Store.Prune` keeps the newest 20 runs per command whatever their scope, so 20 scoped runs
   (`packages -M apt -r`, `system -O logs -r`) delete the last full one, and the dashboard,
   `-l`, configs and the export act as if the command never ran. Keep the newest N per
@@ -94,34 +94,34 @@ them from being noise (one per check, dismissable like ignore rules).
   (internal/scan/services/findings.go) follows the link and reports "anyone can rewrite
   ExecStart" (4 false criticals now). The same units make 4 services.masked warnings and 8
   config.validator ones. Skip masked units and anything that is not a regular file.
-- [ ] **Log scans read the oldest lines, so new errors are missed.** (p2) [bug] (added 2026-12-10)
+- [x] **Log scans read the oldest lines, so new errors are missed.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   internal/scan/logs keeps the first `system.log_max_lines` (5000) of each source, and
   journalctl, dmesg and syslog are oldest first, so once the cap is reached nothing later is
   checked, with no notice. Keep the last N and say when a source was cut.
-- [ ] **logs.hardware_error fires on a normal boot message.** (p2) [bug] (added 2026-12-10)
+- [x] **logs.hardware_error fires on a normal boot message.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   "MCE: In-kernel MCE decoding enabled" matches `\bMCE:\s` (internal/scan/logs/patterns.go),
   so every system run has an error that hides a real failing CPU or RAM. Match `Hardware
   Error` only, and test this line.
-- [ ] **config.permissions ignores the parent directories.** (p2) [bug] (added 2026-12-10)
+- [x] **config.permissions ignores the parent directories.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   internal/configs/configs.go tests only the file's own mode; with `~` at 0750 and
   `~/.config` at 0700 nobody else can read any of the 12 files it warns about. Check that
   others can reach the file through every parent, and skip scripts without an extension.
-- [ ] **script.missing_commands is mostly noise.** (p2) [bug] (added 2026-12-10)
+- [x] **script.missing_commands is mostly noise.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   Quotes are tracked per line and sourced files are not followed
   (internal/scripts/scripts.go), so prose in multi-line strings, awk functions and sourced
   functions count as missing programs, and script.dead then suggests deleting those scripts.
   Parse with mvdan.cc/sh, and don't let missing commands alone make a script dead.
-- [ ] **history.histdb_behind is always on and backwards.** (p2) [bug] (added 2026-12-10)
+- [x] **history.histdb_behind is always on and backwards.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   internal/core/history.go warns when histdb has more entries than the capped history file,
   which is normal, and its count changes the task's title on most scans. Warn when the file
   has recent entries histdb lacks; make the sizes a stat.
-- [ ] **procs.high_cpu shows a lifetime average and stores command lines.** (p2) [bug] (added 2026-12-10)
+- [x] **procs.high_cpu shows a lifetime average and stores command lines.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   gopsutil's CPU percent is an average since the process started, so a new compiler (or
   audit's own shellcheck) is flagged and a daemon that just began spinning is not. The
   finding also keeps 200 characters of the command line, which can hold a password, in the
   database, reports and AI prompts (internal/scan/procs/procs.go). Sample twice, skip
   audit's own children, and store only the program.
-- [ ] **One task per unmaintained package.** (p2) [refactor] (added 2026-12-10)
+- [x] **One task per unmaintained package.** (p2) [refactor] (added 2026-12-10) (done 2026-12-10 17:35)
   registry.unmaintained makes 79 of the 257 open tasks, and shell.unloaded 20 more. Group
   each into one task (finding.Group Rollup), and don't call a package unmaintained when its
   repository had recent pushes.
@@ -145,32 +145,32 @@ them from being noise (one per check, dismissable like ignore rules).
   `setRows` (internal/tui/tasks.go) keeps the cursor's row number, so after a task changes
   status or a rescan finishes, the list re-sorts under it and the next key (done, won't do,
   fix with AI) hits another task. Keep the selected task's ID instead.
-- [ ] **Ctrl-C at a y/n prompt does nothing, and closes the dashboard under an action.** (p2) [bug] (added 2026-12-10)
+- [x] **Ctrl-C at a y/n prompt does nothing, and closes the dashboard under an action.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   `askYesNo` (cmd/audit/cmd/update.go) blocks in a read that ignores the canceled context
   until Enter. When an action runs from the dashboard or fzf, the same Ctrl-C also cancels
   their context, so they quit when it exits. Select on the context, and don't let SIGINT
   reach the UI while a child has the terminal.
-- [ ] **A forgotten y/n prompt blocks the scheduled scans.** (p2) [bug] (added 2026-12-10)
+- [x] **A forgotten y/n prompt blocks the scheduled scans.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   Actions hold their command's lock while they ask (cmd/audit/cmd/actionlock.go), the
   timer's `audit -r -q` waits for it without limit, and its unit has no timeout. Skip a
   locked command after a bounded wait when unattended, and set TimeoutStartSec.
-- [ ] **Package managers are killed outright on Ctrl-C or timeout.** (p2) [bug] (added 2026-12-10)
+- [x] **Package managers are killed outright on Ctrl-C or timeout.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   internal/exec runs commands with Go's default kill: SIGKILL to the direct child, so an
   interrupted install gets no cleanup and its children may keep running. gitfix's commit
   limit of 30 s includes hooks, so a slow hook can leave `.git/index.lock`. Signal the
   process group, wait, then kill.
-- [ ] **A late AI answer lands on another screen.** (p2) [bug] (added 2026-12-10)
+- [x] **A late AI answer lands on another screen.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   `explainMsg` (internal/tui/tui.go) checks the task but not the screen, and the screens
   share one viewport, so an explanation that arrives after esc replaces the report being
   read. Require the explain screen, as the fixes log does.
-- [ ] **The selected row is invisible without color.** (p2) [bug] (added 2026-12-10)
+- [x] **The selected row is invisible without color.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   `cursorStyle` (internal/tui/tui.go) is only colors, so with `--no-color` or NO_COLOR the
   task and package lists show no cursor. Use reverse video there. Confirmed.
-- [ ] **Dashboard actions ignore -c FILE.** (p2) [bug] (added 2026-12-10)
+- [x] **Dashboard actions ignore -c FILE.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   Actions, updates and AI fixes start `audit` again without `-c`, `-I` or `-n`
   (cmd/audit/cmd/tui.go, fzf.go), so under `audit -c other.yaml` they act on the default
   config and database. Build their arguments in one place.
-- [ ] **Escape codes in scanned text reach the terminal.** (p2) [bug] (added 2026-12-10)
+- [x] **Escape codes in scanned text reach the terminal.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   Package descriptions, deprecation notices, file names and AI answers are printed as they
   are, so one holding terminal escape codes could set the clipboard or title or hide text; a
   newline in a title also breaks list rows. Strip control characters from findings, tasks
@@ -184,16 +184,16 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ## 16. AI, commands and docs
 
-- [ ] **ai.review_daily_usd misses spending.** (p2) [bug] (added 2026-12-10)
+- [x] **ai.review_daily_usd misses spending.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   Codex reports no cost, so the cap never stops it; `--ai-refresh` overwrites the earlier
   cost; and three scans at once each check the budget before any has spent. A malformed JSON
   answer is also cached and returned until the findings change (internal/llm/llm.go). Keep a
   list of calls, cap calls for codex, and cache only what decodes.
-- [ ] **audit analyze -t files tasks under 3 of 11 commands.** (p2) [bug] (added 2026-12-10)
+- [x] **audit analyze -t files tasks under 3 of 11 commands.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   `suggestionSchema` (internal/llm/prompts.go) allows only system, environment, packages and
   general, so a suggestion about repos or files is mislabeled. Build the list from
   core.Commands.
-- [ ] **files clean -C duplicates skips nearly every duplicate.** (p2) [bug] (added 2026-12-10)
+- [x] **files clean -C duplicates skips nearly every duplicate.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   The scan stores allocated sizes and `dupMismatch` (internal/files/clean.go) compares them
   with the real length, so only files whose length is a multiple of 4096 pass. Compare like
   with like, ignore hard links, and test a scan followed by its plan.

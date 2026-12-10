@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ai.review_daily_calls` (20): automatic AI reviews stop for the day after this many calls that reported no cost, as codex's do.
+- `system` says how many older log lines it left out (`older lines skipped`).
+
+### Changed
+
+- Packages without a recent release share one task, and one whose GitHub repository was pushed to recently is not reported. Scripts in startup folders that no shell sources share one task too.
+- `procs.high_cpu` measures CPU use for one second instead of averaging over a process's life, leaves out what audit itself runs, and no longer stores command lines, which can hold passwords.
+- `script.missing_commands` parses scripts properly and follows the files they source, so text, awk code and sourced functions are no longer taken for missing programs; missing commands alone no longer make a script "dead".
+- `history.histdb_behind` warns when a good part of this week's commands are not in histdb, rather than whenever histdb has more entries than the history file.
+- Interrupted or timed-out commands get SIGTERM, with their children, and time to clean up (15 seconds for package managers and git commits) before they are killed. A commit's hooks may take ten minutes.
+- An unattended `audit -r` skips a command another audit has held for two minutes, and the timer's service stops after two hours. Run `audit schedule install` again to get the new unit.
+
+### Fixed
+
+- `repos sync` no longer renames your branch when GitHub's default branch changed but the old one still exists, and never pulls or pushes a branch it just renamed.
+- `repos sync -m` repairs linked worktrees, and leaves symlinks alone when a move failed. A remote URL holding a token is never rewritten without it.
+- Narrow scans (`packages -M apt -r`) no longer push the last full run out of the history.
+- Log scans read the newest lines of each source; once a log passed `system.log_max_lines`, new errors were missed.
+- `logs.hardware_error` no longer fires on the kernel's "MCE decoding enabled" boot message.
+- `config.permissions` ignores files other users cannot reach, and scripts.
+- Ctrl-C at a y/n prompt takes effect at once, and during an action started from the dashboard or fzf it no longer closes them too.
+- A late AI answer no longer replaces the report being read.
+- The selected row shows without color (`-n`, `NO_COLOR`).
+- Actions, updates and AI fixes started from the dashboard keep `-c`, `-I` and `-n`.
+- Terminal escape codes in file names, package descriptions, log lines and AI answers are stripped.
+- `ai.review_daily_usd` counts every call, refreshed and malformed answers included, and reviews in parallel no longer overshoot it. A malformed AI answer is not cached.
+- `audit analyze -t` can file tasks under every command.
+- `files clean -C duplicates` no longer skips nearly every duplicate; hard links are not duplicates.
+
 ## [0.73.0] - 2026-12-10
 
 ### Added
