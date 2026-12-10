@@ -28,7 +28,9 @@ Decisions to make: whether tips become tasks at all or only show in reports;
 whether they come from static checks, the AI review, or both; how to keep
 them from being noise (one per check, dismissable like ignore rules).
 
-## 12. AI review and fix workflow
+## Completed
+
+### AI review and fix workflow (completed 2026-12-10)
 
 - [x] **Commit AI fixes made inside a git repo.** (ai.commit_fixes: ask; git status snapshot with content hashes before the session; only files clean before are committed, with --only) (p2) [feature] (done 2026-11-26 19:01) After `audit todo fix`
   (fixTask in cmd/audit/cmd/ai.go) succeeds and the rescan closes the task, check
@@ -53,14 +55,12 @@ them from being noise (one per check, dismissable like ignore rules).
   dedicated `ai-review` check, deduped against the existing findings.
   Decisions: which commands it applies to; cost limit per scan; whether
   AI-sourced findings get a lower default priority.
-- [~] **Show remaining AI usage on the dashboard.** (p3) [feature] (added 2026-11-05) Before an AI
+- [x] **Show remaining AI usage on the dashboard.** (p3) [feature] (added 2026-11-05) (done 2026-12-10 17:04) Before an AI
   review or fix, show how much of the provider's usage window is left, and skip
   automatic reviews (above) when it is under a threshold. Needs research first:
   `claude` and `codex` report usage differently (rate-limit info in session
   output, cost per call in our cache); the cost summed from `llm_cache` is a
   fallback that only counts audit's own calls.
-
-## Completed
 
 ### Review of 2026-12-10 (completed 2026-12-10)
 

@@ -157,6 +157,7 @@ func (a *app) load() error {
 		a.env.Runner = a.runner
 	}
 	a.engine = &core.Engine{Store: st, Config: cfg, Host: host, LockDir: filepath.Join(cfg.DataDir, "locks")}
+	a.engine.Usage = a.aiUsage
 	for _, c := range cfg.AI.ReviewOnScan {
 		if !slices.Contains(core.Commands, c) {
 			return fmt.Errorf("ai.review_on_scan: unknown command %q (want %s)", c, strings.Join(core.Commands, ", "))

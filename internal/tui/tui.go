@@ -26,6 +26,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/keys"
 	"github.com/njhoffman/audit/internal/packages"
 	"github.com/njhoffman/audit/internal/render"
@@ -36,6 +37,9 @@ import (
 // Backend is what the UI needs from the application.
 type Backend interface {
 	Statuses(ctx context.Context) ([]render.CommandStatus, error)
+	// AIUsage is how much of the AI provider's usage windows is spent, nil
+	// when unknown, and the percent at which automatic reviews stop.
+	AIUsage() (*aiusage.Reading, float64)
 	// Report renders the saved run of command at width, with every finding
 	// in full when expanded or one line each; ok is false when the command
 	// has never run.
@@ -167,6 +171,9 @@ type Model struct {
 
 	rows   []render.CommandStatus
 	cursor int
+	// usage is the AI provider's, as of when rows were loaded.
+	usage      *aiusage.Reading
+	usageLimit float64
 
 	report       viewport.Model
 	reportCmd    string
@@ -303,8 +310,10 @@ func Run(ctx context.Context, b Backend, opts ...Option) error {
 }
 
 type statusesMsg struct {
-	rows []render.CommandStatus
-	err  error
+	rows  []render.CommandStatus
+	err   error
+	usage *aiusage.Reading
+	limit float64
 }
 
 type reportMsg struct {
@@ -361,7 +370,8 @@ type taskMsg struct {
 func (m *Model) loadStatuses() tea.Cmd {
 	return func() tea.Msg {
 		rows, err := m.b.Statuses(m.ctx)
-		return statusesMsg{rows, err}
+		usage, limit := m.b.AIUsage()
+		return statusesMsg{rows, err, usage, limit}
 	}
 }
 
@@ -522,7 +532,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(msg.err.Error(), true)
 			return m, nil
 		}
-		m.rows = msg.rows
+		m.rows, m.usage, m.usageLimit = msg.rows, msg.usage, msg.limit
 		if m.cursor >= len(m.rows) {
 			m.cursor = max(0, len(m.rows)-1)
 		}
@@ -1099,7 +1109,7 @@ func (m *Model) dashboardView() string {
 	}
 	now := m.now()
 	p := render.NewProfile(io.Discard, colorprofile.TrueColor, 0)
-	p.Glyphs = m.glyphs
+	p.Glyphs, p.Now = m.glyphs, m.now
 	cc := render.NewCountColumns(m.rows)
 	type line struct{ name, last, age, findings, tasks string }
 	lines := make([]line, len(m.rows))
@@ -1148,6 +1158,9 @@ func (m *Model) dashboardView() string {
 	// its separator lines up with theirs.
 	if l := p.CountLegend(cc, nameW+2+16+2+8+2+findW+2); l != "" {
 		b.WriteString("\n  " + l + "\n")
+	}
+	if u := p.AIUsage(m.usage, m.usageLimit); u != "" {
+		b.WriteString("  " + clip(u, m.width-2) + "\n")
 	}
 	if m.cursor < len(m.rows) {
 		if d := m.descriptions[m.rows[m.cursor].Command]; d != "" {

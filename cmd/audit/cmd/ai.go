@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/core"
 	"github.com/njhoffman/audit/internal/exec"
@@ -32,6 +33,26 @@ func (a *app) aiClient(level string) *llm.Client {
 	name, pc := a.cfg.AI.For(a.flags.aiProvider)
 	return &llm.Client{Runner: exec.NewOSRunner(a.env), Provider: name, Command: pc.Command, Model: pc.Model,
 		Timeout: a.cfg.AI.Timeout, Cache: a.store}
+}
+
+// aiUsage reads how much of the AI provider's usage windows is spent, nil
+// when unknown.
+func (a *app) aiUsage() *aiusage.Reading {
+	name, _ := a.cfg.AI.For(a.flags.aiProvider)
+	return readUsage(a.env, name)
+}
+
+// readUsage is replaced by tests, which must not see this machine's usage.
+var readUsage = aiusage.Read
+
+// sayUsage prints that before something that uses more of it.
+func (a *app) sayUsage() {
+	if a.flags.quiet {
+		return
+	}
+	p := render.New(a.errOut, a.flags.noColor || a.cfg.NoColor, 0)
+	p.Now = timeNow
+	p.Line(p.AIUsage(a.aiUsage(), a.cfg.AI.UsageLimit))
 }
 
 func checkProvider(p string) error {
@@ -56,6 +77,11 @@ func answerOf(r *llm.Response) aiAnswer {
 
 // ask runs one request behind a spinner.
 func (a *app) ask(ctx context.Context, c *llm.Client, req llm.Request, refresh, bar bool, what string) (*llm.Response, error) {
+	if bar {
+		if hit, err := c.Cached(ctx, req); refresh || err == nil && hit == nil {
+			a.sayUsage()
+		}
+	}
 	rep := a.progress(bar)
 	rep.Phase(what+" ("+c.Label()+")", 0)
 	defer rep.Done()
@@ -170,6 +196,9 @@ func (a *app) analyze(ctx context.Context, f aiFlags, tasks bool) error {
 		return nil
 	}
 
+	if !f.json {
+		a.sayUsage()
+	}
 	rep := a.progress(!f.json)
 	rep.Phase("asking for suggestions ("+client.Label()+")", 0)
 	var sg llm.Suggestions
@@ -320,6 +349,7 @@ func (a *app) fixTask(ctx context.Context, id int64) error {
 		return err
 	}
 	snap := a.fixSnapshot(ctx, id)
+	a.sayUsage()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s: %w", cmd.Args[0], err)

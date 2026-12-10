@@ -297,6 +297,9 @@ type AIConfig struct {
 	// ReviewDailyUSD caps what those reviews may spend per day, counted
 	// from the AI cache; a cached answer costs nothing. 0 means no cap.
 	ReviewDailyUSD float64 `mapstructure:"review_daily_usd" yaml:"review_daily_usd"`
+	// UsageLimit is the percent of a provider usage window (the session or
+	// the week) from which automatic reviews stop; 0 never stops them.
+	UsageLimit float64 `mapstructure:"usage_limit" yaml:"usage_limit"`
 }
 
 // ProviderConfig is one AI CLI.
@@ -537,6 +540,7 @@ func defaults(v *viper.Viper) {
 	v.SetDefault("ai.commit_fixes", CommitAsk)
 	v.SetDefault("ai.review_on_scan", []string{})
 	v.SetDefault("ai.review_daily_usd", 1.0)
+	v.SetDefault("ai.usage_limit", 90.0)
 	v.SetDefault("todo.closed_max_age", 90*24*time.Hour)
 	v.SetDefault("schedule.calendar", "daily")
 	// packages reaches the registries; the others stay local by default.
@@ -817,6 +821,9 @@ func (c *Config) validate() error {
 	}
 	if c.AI.ReviewDailyUSD < 0 {
 		return fmt.Errorf("ai.review_daily_usd must be 0 (no cap) or more, got %g", c.AI.ReviewDailyUSD)
+	}
+	if c.AI.UsageLimit < 0 || c.AI.UsageLimit > 100 {
+		return fmt.Errorf("ai.usage_limit must be 0 (off) to 100, got %g", c.AI.UsageLimit)
 	}
 	if c.AI.CacheMaxAge < 0 {
 		return fmt.Errorf("ai.cache_max_age must be 0 (keep all) or more, got %s", c.AI.CacheMaxAge)
@@ -1123,6 +1130,11 @@ ai:
   # spent (0: no cap). e.g. [system, configs]
   review_on_scan: []
   review_daily_usd: 1.0
+  # Automatic reviews (those, and schedule.ai's) also stop once this percent
+  # of the provider's session or week is used (0: never). The dashboard and
+  # AI commands show the usage, read from ccstatusline's cache for claude and
+  # codex's own session logs; unknown usage stops nothing.
+  usage_limit: 90.0
 
 system:
   # Extra journalctl flags for the journal source.

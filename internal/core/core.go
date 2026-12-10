@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/llm"
@@ -69,6 +70,9 @@ type Engine struct {
 	AI *llm.Client
 	// Reviewer, when set, reviews full scans of ai.review_on_scan commands.
 	Reviewer *llm.Client
+	// Usage, when set, reads the AI provider's usage windows, nil when
+	// unknown. At ai.usage_limit, Reviewer is not asked.
+	Usage func() *aiusage.Reading
 	// LockDir, when set, holds a lock per command that Execute takes, so
 	// two audit processes never scan one command at once; "" takes none.
 	LockDir string
@@ -228,16 +232,20 @@ func inScope(s Scanner, existing, derived []todo.Todo) []todo.Todo {
 
 // review asks Reviewer what the scan's checks missed. A cached answer is
 // used whatever the budget; a new call waits until tomorrow once today's AI
-// spend reached ai.review_daily_usd. Failures become a note for the run's
+// spend reached ai.review_daily_usd, and until the provider's usage window
+// resets once it reached ai.usage_limit. Failures become a note for the run's
 // errors, never a failed scan.
 func (e *Engine) review(ctx context.Context, command string, out *Outcome) ([]finding.Finding, string) {
 	req := llm.ReviewRequest(command, out.Findings, out.Stats, e.Config.AI.MaxDetails)
-	if budget := e.Config.AI.ReviewDailyUSD; budget > 0 {
-		hit, err := e.Reviewer.Cached(ctx, req)
-		if err != nil {
-			return nil, "ai review: " + err.Error()
+	hit, err := e.Reviewer.Cached(ctx, req)
+	if err != nil {
+		return nil, "ai review: " + err.Error()
+	}
+	if hit == nil {
+		if note := e.OverUsage(); note != "" {
+			return nil, "ai review skipped: " + note
 		}
-		if hit == nil {
+		if budget := e.Config.AI.ReviewDailyUSD; budget > 0 {
 			now := e.now()
 			spent, err := e.Store.AICostSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
 			if err != nil {
@@ -256,6 +264,21 @@ func (e *Engine) review(ctx context.Context, command string, out *Outcome) ([]fi
 		return nil, "ai review: " + err.Error()
 	}
 	return llm.ReviewFindings(command, rv, out.Findings), ""
+}
+
+// OverUsage says which usage window of the AI provider has reached
+// ai.usage_limit, "" when none has or usage is unknown.
+func (e *Engine) OverUsage() string {
+	limit := e.Config.AI.UsageLimit
+	if e.Usage == nil || limit <= 0 {
+		return ""
+	}
+	r := e.Usage()
+	w, ok := r.Over(limit, e.now())
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%s's %s usage is at %.0f%% (ai.usage_limit %g%%)", r.Provider, w.Name, w.Used, limit)
 }
 
 // Analyze attaches an AI review to r and saves it. refresh skips the cache.

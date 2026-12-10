@@ -16,6 +16,7 @@ import (
 	bkey "charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/keys"
@@ -48,7 +49,10 @@ type fake struct {
 	pkgs     []packages.Annotated
 	updates  [][]string
 	actions  []string
+	usage    *aiusage.Reading
 }
+
+func (f *fake) AIUsage() (*aiusage.Reading, float64) { return f.usage, 90 }
 
 func (f *fake) Packages(context.Context) ([]packages.Annotated, error) { return f.pkgs, nil }
 
@@ -987,6 +991,17 @@ func TestFixesScreen(t *testing.T) {
 	key(t, m, "L")
 	if v := view(m); !strings.Contains(v, "store gone") {
 		t.Errorf("a failed load says why:\n%s", v)
+	}
+}
+
+func TestDashboardShowsAIUsage(t *testing.T) {
+	f := newFake()
+	if v := view(start(t, f)); strings.Contains(v, "AI ") {
+		t.Errorf("no reading, no line:\n%s", v)
+	}
+	f.usage = &aiusage.Reading{Provider: "claude", At: now, Windows: []aiusage.Window{{Name: "week", Used: 70}}}
+	if v := view(start(t, f)); !strings.Contains(v, "\n  AI claude  week 70% used\n") {
+		t.Errorf("usage missing:\n%s", v)
 	}
 }
 

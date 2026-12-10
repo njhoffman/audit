@@ -74,6 +74,13 @@ func NewProfile(w io.Writer, profile colorprofile.Profile, width int) *Printer {
 func (p *Printer) printf(format string, a ...any) { _, _ = fmt.Fprintf(p.w, format, a...) }
 func (p *Printer) println(s string)               { _, _ = fmt.Fprintln(p.w, s) }
 
+// Line prints s on a line of its own, nothing when it is empty.
+func (p *Printer) Line(s string) {
+	if s != "" {
+		p.println(s)
+	}
+}
+
 func (p *Printer) style() lipgloss.Style { return lipgloss.NewStyle() }
 
 func (p *Printer) fg(c string) lipgloss.Style { return p.style().Foreground(lipgloss.Color(c)) }

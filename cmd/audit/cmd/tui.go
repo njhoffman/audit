@@ -14,6 +14,7 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/core"
 	"github.com/njhoffman/audit/internal/packages"
@@ -61,6 +62,11 @@ func (a *app) tuiOptions() []tui.Option {
 
 func (b tuiBackend) Statuses(ctx context.Context) ([]render.CommandStatus, error) {
 	return b.a.statuses(ctx)
+}
+
+// AIUsage implements tui.Backend.
+func (b tuiBackend) AIUsage() (*aiusage.Reading, float64) {
+	return b.a.aiUsage(), b.a.cfg.AI.UsageLimit
 }
 
 func (b tuiBackend) Report(ctx context.Context, command string, width int, expanded bool) (string, bool, error) {

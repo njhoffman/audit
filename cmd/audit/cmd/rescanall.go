@@ -143,8 +143,14 @@ func (a *app) rescanAll(ctx context.Context, f rescanFlags) error {
 		mu     sync.Mutex
 		failed []string
 	)
-	if f.ai {
+	review := f.ai
+	if review {
 		a.engine.AI = a.aiClient("")
+		// Unattended (schedule.ai), nobody is there to decide.
+		if note := a.engine.OverUsage(); note != "" && !a.interactive() {
+			a.log.Warn("ai reviews skipped", "reason", note)
+			review = false
+		}
 	}
 	var openBefore map[int64]bool
 	if a.cfg.Notify.Enabled {
@@ -152,7 +158,7 @@ func (a *app) rescanAll(ctx context.Context, f rescanFlags) error {
 	}
 	scan := func(c string) {
 		start := time.Now()
-		changes, err := a.scanOne(ctx, c, d.reporter(c), f.ai)
+		changes, err := a.scanOne(ctx, c, d.reporter(c), review)
 		took := time.Since(start).Round(100 * time.Millisecond)
 		if err != nil {
 			d.finish(c, err.Error(), true)

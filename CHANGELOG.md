@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The dashboard shows how much of the AI provider's session and week is used and when each resets; AI commands print it before they ask. It is read from files already on this machine: ccstatusline's cache for claude, codex's own session logs for codex.
+- `ai.usage_limit` (90): automatic AI reviews (`ai.review_on_scan`, and `schedule.ai` runs) stop at this percent of either. 0 turns it off.
+
 ## [0.71.0] - 2026-12-10
 
 ### Changed

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/njhoffman/audit/internal/aiusage"
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/exec"
 	"github.com/njhoffman/audit/internal/finding"
@@ -156,6 +157,29 @@ func TestReviewOnScan(t *testing.T) {
 		t.Errorf("spend lookup failed: %v", res.Run.Errors)
 	}
 	e.Config.AI.ReviewDailyUSD = 0
+
+	// So is one once a usage window is nearly spent, unless it is cached.
+	used := 89.0
+	e.Config.AI.UsageLimit = 90
+	e.Usage = func() *aiusage.Reading {
+		return &aiusage.Reading{Provider: "claude", Windows: []aiusage.Window{{Name: "week", Used: used}}}
+	}
+	if note := e.OverUsage(); note != "" {
+		t.Errorf("under the limit: %q", note)
+	}
+	used = 90
+	calls := len(f.Calls)
+	if res, _ = e.Execute(ctx, other, nil); !hasError(res.Run, "ai review skipped: claude's week usage is at 90% (ai.usage_limit 90%)") || len(f.Calls) != calls {
+		t.Errorf("over the usage limit: %v, %d call(s)", res.Run.Errors, len(f.Calls)-calls)
+	}
+	if res, _ = e.Execute(ctx, &fakeScanner{command: "system"}, nil); hasError(res.Run, "ai review") || !hasCheck(res.Run.Findings, "swap") {
+		t.Errorf("a cached review is free: %v", res.Run.Errors)
+	}
+	e.Usage = func() *aiusage.Reading { return nil }
+	if note := e.OverUsage(); note != "" {
+		t.Errorf("unknown usage: %q", note)
+	}
+
 	bad := &exec.Fake{}
 	bad.Add([]string{"claude"}, exec.Result{Code: 1, Stderr: "rate limited"})
 	e.Reviewer = &llm.Client{Runner: bad, Model: "m", Now: e.Now}

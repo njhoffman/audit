@@ -163,6 +163,9 @@ func (a *app) runScan(ctx context.Context, s core.Scanner, f *scanFlags, view vi
 	}
 	if f.ai || f.aiRefresh {
 		a.engine.AI = a.aiClient(f.level)
+		if !f.json {
+			a.sayUsage()
+		}
 		rep := a.progress(!f.json)
 		rep.Phase("asking the AI for a review", 0)
 		err := a.engine.Analyze(ctx, r, f.aiRefresh)
