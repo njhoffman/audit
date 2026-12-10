@@ -27,7 +27,7 @@ func scanDmesg(ctx context.Context, opts Options) (SourceResult, error) {
 	if fallbackUsed != "" {
 		out.UsedFallback = fallbackUsed
 	}
-	out.LinesRead = len(entries)
+	out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 	out.Buckets = TopBuckets(entries, opts.TopBuckets)
 	out.Findings = ApplyRules(SourceDmesg, entries)
 	return out, nil
@@ -77,20 +77,17 @@ func readDmesg(ctx context.Context, maxLines int) ([]Entry, string, error) {
 var reDmesgPrefix = regexp.MustCompile(`^\[(?:[A-Za-z]{3} [A-Za-z]{3} +\d+ \d{2}:\d{2}:\d{2} \d{4}|\s*\d+\.\d+)\]\s*(?:kernel:\s*)?`)
 
 func parseDmesgLines(b []byte, maxLines int) []Entry {
-	out := []Entry{}
+	out := tail{max: maxLines}
 	scanner := bufio.NewScanner(bytes.NewReader(b))
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
-		if maxLines > 0 && len(out) >= maxLines {
-			break
-		}
 		line := scanner.Text()
 		msg := reDmesgPrefix.ReplaceAllString(line, "")
 		msg = strings.TrimSpace(msg)
 		if msg == "" {
 			continue
 		}
-		out = append(out, Entry{Source: SourceDmesg, Message: msg, Raw: line})
+		out.add(Entry{Source: SourceDmesg, Message: msg, Raw: line})
 	}
-	return out
+	return out.newest()
 }

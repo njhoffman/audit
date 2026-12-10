@@ -41,6 +41,9 @@ func TestParseDmesgLines_RespectsMaxLines(t *testing.T) {
 	if len(got) != 3 {
 		t.Errorf("max-lines cap: got %d want 3", len(got))
 	}
+	if olderSkipped(got) != 7 {
+		t.Errorf("older lines left out: %d", olderSkipped(got))
+	}
 }
 
 func TestParseDmesgLines_SkipsBlanks(t *testing.T) {

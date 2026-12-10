@@ -131,9 +131,8 @@ func hygiene(env *exec.Env, s Script, data []byte, o ScanOptions) []finding.Find
 			Hint: "the list is a heuristic; ignore scripts:script.missing_commands:PATH for false matches"}
 		out = append(out, f)
 	}
-	broken := len(s.Missing) > 0 || missingInterpreter(env, s) != ""
-	if broken && o.StaleAfter > 0 && !s.ModTime.IsZero() && o.Now.Sub(s.ModTime) >= o.StaleAfter {
-		f := mk("dead", finding.Info, s, fmt.Sprintf("%s has not changed since %s and calls things that are not installed; it is probably dead",
+	if missingInterpreter(env, s) != "" && o.StaleAfter > 0 && !s.ModTime.IsZero() && o.Now.Sub(s.ModTime) >= o.StaleAfter {
+		f := mk("dead", finding.Info, s, fmt.Sprintf("%s has not changed since %s and its interpreter is not installed; it is probably dead",
 			s.Name, s.ModTime.Format(time.DateOnly)), "Delete it, or fix it if you still use it.")
 		f.Kind = finding.Suggestion
 		f.Group = &finding.Group{ID: "dead", Title: "Retire scripts that look dead", Hint: "review and delete them"}

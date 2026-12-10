@@ -279,110 +279,6 @@ func init() {
 	}
 }
 
-var (
-	funcDef = regexp.MustCompile(`(?m)^\s*(?:function\s+)?([A-Za-z_][A-Za-z0-9_:.-]*)\s*(?:\(\s*\)\s*\{?|\{)`)
-	// casePattern is a case branch label line ("a|b)", "*.txt)").
-	casePattern = regexp.MustCompile(`^\s*\(?[^()$=]+\)`)
-	varUse      = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)|\b([A-Za-z_][A-Za-z0-9_]*)=|\b(?:local|declare|typeset|read|export)\s+(?:-\w+\s+)*([A-Za-z_][A-Za-z0-9_]*)`)
-	funcDef2    = regexp.MustCompile(`(?m)^\s*function\s+([A-Za-z_][A-Za-z0-9_:.-]*)`)
-	cmdStart    = regexp.MustCompile(`(?:^|[|;&]|\$\(|&&|\|\||\bthen\b|\bdo\b|\belse\b)\s*(?:sudo\s+|exec\s+|command\s+|nohup\s+|time\s+)?([a-z][a-z0-9_.+-]*)\b`)
-)
-
-var heredocRe = regexp.MustCompile(`<<-?\s*['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?`)
-
-// Commands lists the external commands a shell script appears to call: the
-// first word of each command position, minus keywords, builtins, functions
-// it defines, variable assignments, heredoc bodies and words in strings or
-// comments. It is a heuristic for spotting commands that are not installed.
-func Commands(text string) []string {
-	defined := map[string]bool{}
-	for _, m := range funcDef.FindAllStringSubmatch(text, -1) {
-		defined[m[1]] = true
-	}
-	for _, m := range funcDef2.FindAllStringSubmatch(text, -1) {
-		defined[m[1]] = true
-	}
-	for _, m := range varUse.FindAllStringSubmatch(text, -1) {
-		for _, g := range m[1:] {
-			if g != "" {
-				defined[g] = true
-			}
-		}
-	}
-	seen := map[string]bool{}
-	var out []string
-	heredoc := ""
-	for _, line := range strings.Split(text, "\n") {
-		t := strings.TrimSpace(line)
-		if heredoc != "" {
-			if t == heredoc {
-				heredoc = ""
-			}
-			continue
-		}
-		if t == "" || strings.HasPrefix(t, "#") {
-			continue
-		}
-		if casePattern.MatchString(t) && !strings.Contains(t, "$(") {
-			// Only what follows the label is a command.
-			t = t[strings.IndexByte(t, ')')+1:]
-		}
-		clean := stripStrings(t)
-		for _, m := range cmdStart.FindAllStringSubmatchIndex(clean, -1) {
-			w := clean[m[2]:m[3]]
-			if m[3] < len(clean) && (clean[m[3]] == '=' || clean[m[3]] == ')') {
-				continue // an assignment or a case label, not a command
-			}
-			if len(w) < 2 || shellWords[w] || defined[w] || seen[w] {
-				continue
-			}
-			seen[w] = true
-			out = append(out, w)
-		}
-		if m := heredocRe.FindStringSubmatch(t); m != nil {
-			heredoc = m[1]
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// stripStrings blanks quoted text and trailing comments so their words are
-// not taken for commands; $(...) inside double quotes is kept.
-func stripStrings(s string) string {
-	var b strings.Builder
-	single, double := false, false
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case single:
-			if c == '\'' {
-				single = false
-			}
-			b.WriteByte(' ')
-		case c == '\'' && !double:
-			single = true
-			b.WriteByte(' ')
-		case c == '"':
-			double = !double
-			b.WriteByte(' ')
-		case double && c == '$' && i+1 < len(s) && s[i+1] == '(':
-			b.WriteByte(c)
-		case double:
-			if strings.ContainsRune("|;&()", rune(c)) {
-				b.WriteByte(c)
-			} else {
-				b.WriteByte(' ')
-			}
-		case c == '#' && (i == 0 || s[i-1] == ' '):
-			return b.String()
-		default:
-			b.WriteByte(c)
-		}
-	}
-	return b.String()
-}
-
 // Inspect reads a script and fills what can be learned without running it.
 func Inspect(env *exec.Env, p string) (Script, []byte) {
 	s := Script{Path: p, Name: filepath.Base(p)}
@@ -407,8 +303,8 @@ func Inspect(env *exec.Env, p string) (Script, []byte) {
 		s.DescSource = "header"
 	}
 	if s.Lang == "shell" || s.Lang == "bash" || s.Lang == "zsh" {
-		for _, c := range Commands(string(data)) {
-			if env.Which(c) == "" && !strings.Contains(c, ".") {
+		for _, c := range Commands(env, p, s.Lang, data) {
+			if env.Which(c) == "" {
 				s.Missing = append(s.Missing, c)
 			}
 		}

@@ -17,7 +17,7 @@ func scanKern(ctx context.Context, opts Options) (SourceResult, error) {
 	if entries, ok, err := readSyslogFileFromPath(kernLogPath, SourceKern, opts.MaxLines); err != nil {
 		return out, err
 	} else if ok {
-		out.LinesRead = len(entries)
+		out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 		out.UsedFallback = kernLogPath
 		out.Buckets = TopBuckets(entries, opts.TopBuckets)
 		out.Findings = ApplyRules(SourceKern, entries)
@@ -28,7 +28,7 @@ func scanKern(ctx context.Context, opts Options) (SourceResult, error) {
 	if err != nil {
 		return out, err
 	}
-	out.LinesRead = len(entries)
+	out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 	out.UsedFallback = "journalctl -k"
 	out.Buckets = TopBuckets(entries, opts.TopBuckets)
 	out.Findings = ApplyRules(SourceKern, entries)

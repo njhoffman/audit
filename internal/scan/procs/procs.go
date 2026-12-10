@@ -4,6 +4,7 @@ package procs
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
 	"time"
 
@@ -19,7 +20,6 @@ type Process struct {
 	PPID       int32     `json:"ppid"`
 	Name       string    `json:"name"`
 	User       string    `json:"user"`
-	Cmd        string    `json:"cmd"`
 	Status     []string  `json:"status"`
 	CPUPct     float64   `json:"cpu_pct"`
 	MemPct     float32   `json:"mem_pct"`
@@ -91,18 +91,39 @@ func Scan(ctx context.Context, opts Options) (*scan.Result, error) {
 	return res, nil
 }
 
+// sampleFor is how long CPU use is measured.
+const sampleFor = time.Second
+
 // listProcesses snapshots every process; tests replace it.
 var listProcesses = func(ctx context.Context) ([]Process, error) {
 	procs, err := process.ProcessesWithContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list processes: %w", err)
 	}
+	// The first call only starts the interval the second one measures: what
+	// a process uses now, not its average since it started.
+	for _, p := range procs {
+		_, _ = p.PercentWithContext(ctx, 0)
+	}
+	select {
+	case <-time.After(sampleFor):
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	out := make([]Process, 0, len(procs))
 	for _, p := range procs {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		out = append(out, snapshot(ctx, p))
+		cpu, err := p.PercentWithContext(ctx, 0)
+		flat := snapshot(ctx, p)
+		if err == nil {
+			flat.CPUPct = cpu
+		}
+		if flat.Name == "" {
+			continue // ended while being measured
+		}
+		out = append(out, flat)
 	}
 	return out, nil
 }
@@ -118,14 +139,8 @@ func snapshot(ctx context.Context, p *process.Process) Process {
 	if v, err := p.UsernameWithContext(ctx); err == nil {
 		flat.User = v
 	}
-	if v, err := p.CmdlineWithContext(ctx); err == nil {
-		flat.Cmd = v
-	}
 	if v, err := p.StatusWithContext(ctx); err == nil {
 		flat.Status = v
-	}
-	if v, err := p.CPUPercentWithContext(ctx); err == nil {
-		flat.CPUPct = v
 	}
 	if v, err := p.MemoryPercentWithContext(ctx); err == nil {
 		flat.MemPct = v
@@ -166,13 +181,14 @@ func deriveFindings(all, zombies []Process, opts Options) []scan.Finding {
 			Detail:   fmt.Sprintf("%d zombie process(es); a parent is not reaping its children. Offenders: %s", len(zombies), joinShort(names, 10)),
 		})
 	}
+	mine := ownTree(all)
 	for _, p := range all {
-		if p.CPUPct >= opts.HighCPUPct {
+		if p.CPUPct >= opts.HighCPUPct && !mine[p.PID] {
 			out = append(out, scan.Finding{
 				Severity: scan.SeverityNotice,
 				Check:    "high_cpu",
 				Subject:  p.Name,
-				Detail:   fmt.Sprintf("%.1f%% CPU (pid %d, user %s): %s", p.CPUPct, p.PID, p.User, truncate(p.Cmd, 200)),
+				Detail:   fmt.Sprintf("%.1f%% CPU (pid %d, user %s)", p.CPUPct, p.PID, p.User),
 			})
 		}
 		if p.MemPct >= opts.HighMemPct {
@@ -180,7 +196,7 @@ func deriveFindings(all, zombies []Process, opts Options) []scan.Finding {
 				Severity: scan.SeverityNotice,
 				Check:    "high_memory",
 				Subject:  p.Name,
-				Detail:   fmt.Sprintf("%.1f%% memory, %d MiB RSS (pid %d, user %s): %s", p.MemPct, p.RSSMB, p.PID, p.User, truncate(p.Cmd, 200)),
+				Detail:   fmt.Sprintf("%.1f%% memory, %d MiB RSS (pid %d, user %s)", p.MemPct, p.RSSMB, p.PID, p.User),
 			})
 		}
 		if opts.HighThreadCount > 0 && p.NumThreads >= opts.HighThreadCount {
@@ -188,7 +204,7 @@ func deriveFindings(all, zombies []Process, opts Options) []scan.Finding {
 				Severity: scan.SeverityNotice,
 				Check:    "high_threads",
 				Subject:  p.Name,
-				Detail:   fmt.Sprintf("%d threads (pid %d, user %s): %s", p.NumThreads, p.PID, p.User, truncate(p.Cmd, 200)),
+				Detail:   fmt.Sprintf("%d threads (pid %d, user %s)", p.NumThreads, p.PID, p.User),
 			})
 		}
 	}
@@ -202,9 +218,17 @@ func joinShort(names []string, max int) string {
 	return fmt.Sprintf("%v ...(+%d more)", names[:max], len(names)-max)
 }
 
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
+// ownTree is this process and everything it started: the linters and
+// package managers a scan runs are busy because of it.
+func ownTree(all []Process) map[int32]bool {
+	mine := map[int32]bool{int32(os.Getpid()): true} // #nosec G115 -- a pid fits in int32
+	for grew := true; grew; {
+		grew = false
+		for _, p := range all {
+			if !mine[p.PID] && mine[p.PPID] {
+				mine[p.PID], grew = true, true
+			}
+		}
 	}
-	return s[:n] + "..."
+	return mine
 }

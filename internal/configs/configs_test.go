@@ -103,6 +103,7 @@ func TestScan(t *testing.T) {
 	write(".config/good/settings.json", `{"a": 1}`, 0o644)
 	write(".config/broken/config.yaml", "a: b: c\n", 0o644)
 	write(".config/leaky/creds.toml", "api_key = \"abcdefghijklmnopqrstuv\"\n", 0o644)
+	write(".config/leaky/run", "#!/bin/sh\napi_key = \"abcdefghijklmnopqrstuv\"\n", 0o755)
 	write(".config/private/creds.toml", "api_key = \"abcdefghijklmnopqrstuv\"\n", 0o600)
 	write(".config/goneapp/x.conf", "x", 0o644)
 	write(".config/node_modules/skip.json", "{", 0o644)
@@ -124,6 +125,9 @@ func TestScan(t *testing.T) {
 	old := DpkgInfo
 	DpkgInfo = t.TempDir()
 	t.Cleanup(func() { DpkgInfo = old })
+	real := readableByOthers
+	readableByOthers = func(_ string, info os.FileInfo) bool { return info.Mode().Perm()&0o044 != 0 }
+	t.Cleanup(func() { readableByOthers = real })
 	d, fs, stats, _, err := Scan(context.Background(), Options{Env: env, Roots: []string{cfg}, MaxDepth: 4,
 		Exclude: []string{"node_modules"}, MaxBytes: 1 << 20}, progress.Nop)
 	if err != nil {

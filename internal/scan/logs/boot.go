@@ -21,7 +21,7 @@ func scanBoot(ctx context.Context, opts Options) (SourceResult, error) {
 	if entries, ok, err := readBootFile(opts.MaxLines); err != nil {
 		return out, err
 	} else if ok {
-		out.LinesRead = len(entries)
+		out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 		out.UsedFallback = bootLogPath
 		out.Buckets = TopBuckets(entries, opts.TopBuckets)
 		out.Findings = ApplyRules(SourceBoot, entries)
@@ -32,7 +32,7 @@ func scanBoot(ctx context.Context, opts Options) (SourceResult, error) {
 	if err != nil {
 		return out, err
 	}
-	out.LinesRead = len(entries)
+	out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 	out.UsedFallback = "journalctl -b -p err"
 	out.Buckets = TopBuckets(entries, opts.TopBuckets)
 	out.Findings = ApplyRules(SourceBoot, entries)
@@ -60,18 +60,15 @@ func readBootFile(maxLines int) ([]Entry, bool, error) {
 
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	out := []Entry{}
+	out := tail{max: maxLines}
 	for scanner.Scan() {
-		if maxLines > 0 && len(out) >= maxLines {
-			break
-		}
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
 			continue
 		}
-		out = append(out, Entry{Source: SourceBoot, Message: line, Raw: scanner.Text()})
+		out.add(Entry{Source: SourceBoot, Message: line, Raw: scanner.Text()})
 	}
-	return out, true, nil
+	return out.newest(), true, nil
 }
 
 func readJournalBootErrors(ctx context.Context, maxLines int) ([]Entry, error) {

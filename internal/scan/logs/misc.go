@@ -49,7 +49,7 @@ func scanMisc(_ context.Context, opts Options) (SourceResult, error) {
 	if err != nil {
 		return out, err
 	}
-	out.LinesRead = len(entries)
+	out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 	out.Buckets = TopBuckets(entries, opts.TopBuckets)
 	out.Findings = ApplyRules(SourceMisc, entries)
 	if stats.skipped > 0 || stats.permDenied > 0 || stats.truncated > 0 {
@@ -201,6 +201,12 @@ func readMiscFile(path string, maxLines int) ([]Entry, bool, error) {
 	// Cap by bytes via io.LimitReader plus by lines via readSyslogFile's
 	// internal counter. Using both bounds keeps memory predictable on
 	// pathological logs.
+	if truncated {
+		// The newest lines are at the end.
+		if _, err := f.Seek(-miscMaxFileBytes, io.SeekEnd); err != nil {
+			return nil, false, err
+		}
+	}
 	entries := readSyslogFile(io.LimitReader(f, miscMaxFileBytes), SourceMisc, maxLines)
-	return entries, truncated, nil
+	return entries, truncated || olderSkipped(entries) > 0, nil
 }

@@ -1,6 +1,7 @@
 package procs
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestDeriveFindings_Zombies(t *testing.T) {
 func TestDeriveFindings_HighCPU(t *testing.T) {
 	all := []Process{
 		{PID: 1, Name: "calm", CPUPct: 5.0},
-		{PID: 2, Name: "hot", CPUPct: 90.0, User: "root", Cmd: "/bin/yes"},
+		{PID: 2, Name: "hot", CPUPct: 90.0, User: "root"},
 	}
 	out := deriveFindings(all, nil, DefaultOptions())
 	if len(out) != 1 {
@@ -41,7 +42,7 @@ func TestDeriveFindings_HighCPU(t *testing.T) {
 
 func TestDeriveFindings_HighMem(t *testing.T) {
 	all := []Process{
-		{PID: 1, Name: "fat", MemPct: 30.0, RSSMB: 1024, User: "u", Cmd: "x"},
+		{PID: 1, Name: "fat", MemPct: 30.0, RSSMB: 1024, User: "u"},
 	}
 	out := deriveFindings(all, nil, DefaultOptions())
 	if len(out) != 1 || out[0].Check != "high_memory" || out[0].Subject != "fat" || !strings.Contains(out[0].Detail, "1024 MiB") {
@@ -51,7 +52,7 @@ func TestDeriveFindings_HighMem(t *testing.T) {
 
 func TestDeriveFindings_HighThreads(t *testing.T) {
 	all := []Process{
-		{PID: 1, Name: "thready", NumThreads: 2000, User: "u", Cmd: "x"},
+		{PID: 1, Name: "thready", NumThreads: 2000, User: "u"},
 	}
 	out := deriveFindings(all, nil, DefaultOptions())
 	if len(out) != 1 || out[0].Check != "high_threads" || !strings.Contains(out[0].Detail, "2000 threads") {
@@ -67,11 +68,15 @@ func TestTopBy(t *testing.T) {
 	}
 }
 
-func TestTruncate(t *testing.T) {
-	if got := truncate("hello", 10); got != "hello" {
-		t.Errorf("truncate short: %q", got)
-	}
-	if got := truncate("hello world", 5); got != "hello..." {
-		t.Errorf("truncate long: %q", got)
+func TestDeriveFindingsSkipsOwnTree(t *testing.T) {
+	self := int32(os.Getpid()) // #nosec G115 -- a pid fits in int32
+	out := deriveFindings([]Process{
+		{PID: self, Name: "audit", CPUPct: 99},
+		{PID: self + 2, PPID: self + 1, Name: "shellcheck", CPUPct: 99},
+		{PID: self + 1, PPID: self, Name: "sh", CPUPct: 99},
+		{PID: self + 3, PPID: 1, Name: "spinning", CPUPct: 99},
+	}, nil, DefaultOptions())
+	if len(out) != 1 || out[0].Subject != "spinning" {
+		t.Errorf("audit's own work is no finding: %+v", out)
 	}
 }

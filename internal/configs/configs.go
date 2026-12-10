@@ -319,7 +319,7 @@ func Scan(ctx context.Context, o Options, rep progress.Reporter) (*Data, []findi
 				}
 				d.Files = append(d.Files, f)
 			}
-			if info.Mode().Perm()&0o044 != 0 && !codeExt[strings.ToLower(filepath.Ext(p))] {
+			if !bytes.HasPrefix(data, []byte("#!")) && readableByOthers(p, info) && !codeExt[strings.ToLower(filepath.Ext(p))] {
 				if key := Credential(data); key != "" {
 					creds = append(creds, p)
 					add("permissions", finding.Warning, p, fmt.Sprintf("%s holds what looks like a credential (%s) and other users can read it",

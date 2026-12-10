@@ -52,7 +52,7 @@ func scanJournal(ctx context.Context, opts Options) (SourceResult, error) {
 		return out, err
 	}
 
-	out.LinesRead = len(entries)
+	out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 	out.Buckets = TopBuckets(entries, opts.TopBuckets)
 	out.Findings = ApplyRules(SourceJournal, entries)
 	return out, nil
@@ -68,18 +68,15 @@ type journalRecord struct {
 	Priority string `json:"PRIORITY"`
 }
 
-// parseJournalJSON reads one JSON object per line and stops once maxLines
-// entries are accumulated.
+// parseJournalJSON reads one JSON object per line and keeps the newest
+// maxLines entries.
 func parseJournalJSON(r interface {
 	Read(p []byte) (n int, err error)
 }, maxLines int) []Entry {
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	out := []Entry{}
+	out := tail{max: maxLines}
 	for scanner.Scan() {
-		if maxLines > 0 && len(out) >= maxLines {
-			continue // drain so journalctl doesn't block on a full pipe
-		}
 		line := scanner.Bytes()
 		if len(line) == 0 || line[0] != '{' {
 			continue
@@ -101,9 +98,9 @@ func parseJournalJSON(r interface {
 			Timestamp: parseRealtime(rec.Realtime),
 			Raw:       string(line),
 		}
-		out = append(out, e)
+		out.add(e)
 	}
-	return out
+	return out.newest()
 }
 
 // messageString flattens MESSAGE which can be a string OR a list of bytes

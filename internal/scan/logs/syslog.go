@@ -17,21 +17,18 @@ var reSyslogPrefix = regexp.MustCompile(
 // readSyslogFile parses a syslog-style log file (auth.log, kern.log, etc.).
 // Each Entry has the timestamp+host prefix stripped from Message; the
 // remaining text typically looks like "prog[pid]: ...". Empty lines and
-// lines past maxLines are dropped.
+// all but the newest maxLines are dropped.
 func readSyslogFile(r io.Reader, src Source, maxLines int) []Entry {
-	out := []Entry{}
+	out := tail{max: maxLines}
 	s := bufio.NewScanner(r)
 	s.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for s.Scan() {
-		if maxLines > 0 && len(out) >= maxLines {
-			break
-		}
 		raw := s.Text()
 		msg := strings.TrimSpace(reSyslogPrefix.ReplaceAllString(raw, ""))
 		if msg == "" {
 			continue
 		}
-		out = append(out, Entry{Source: src, Message: msg, Raw: raw})
+		out.add(Entry{Source: src, Message: msg, Raw: raw})
 	}
-	return out
+	return out.newest()
 }

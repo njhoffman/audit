@@ -78,9 +78,9 @@ func TestFileSourcesPreferTheirFile(t *testing.T) {
 	if sr, _ := scanKern(context.Background(), o); !checks(sr)["oom_kill"] && len(sr.Findings) == 0 {
 		t.Errorf("kern.log rules apply: %+v", sr.Findings)
 	}
-	put(t, bootLogPath, "a\nb\nc\n")
-	if sr, _ := scanBoot(context.Background(), Options{MaxLines: 2, TopBuckets: 5}); sr.LinesRead != 2 {
-		t.Errorf("MaxLines caps boot.log: %d", sr.LinesRead)
+	put(t, bootLogPath, "a\nb\nkernel BUG at c\n")
+	if sr, _ := scanBoot(context.Background(), Options{MaxLines: 2, TopBuckets: 5}); sr.LinesRead != 2 || sr.OlderSkipped != 1 || len(sr.Findings) != 1 {
+		t.Errorf("MaxLines keeps boot.log's newest lines: %+v", sr)
 	}
 }
 

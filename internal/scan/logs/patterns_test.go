@@ -100,7 +100,7 @@ func TestApplyRules_AggregatesMultipleHits(t *testing.T) {
 func TestApplyRules_HardwareErrorIgnoresEDACBanner(t *testing.T) {
 	// Regression: previous pattern `EDAC` matched "EDAC MC: Ver: 3.0.0"
 	// at boot, which is the init banner, not a real error.
-	out := ApplyRules(SourceDmesg, []Entry{{Message: "EDAC MC: Ver: 3.0.0"}})
+	out := ApplyRules(SourceDmesg, []Entry{{Message: "EDAC MC: Ver: 3.0.0"}, {Message: "MCE: In-kernel MCE decoding enabled."}})
 	for _, f := range out {
 		if strings.Contains(f.Subject, "hardware error") {
 			t.Errorf("EDAC init banner should not fire hardware-error rule: %+v", f)
@@ -112,6 +112,9 @@ func TestApplyRules_HardwareErrorMatchesRealEvent(t *testing.T) {
 	out := ApplyRules(SourceDmesg, []Entry{
 		{Message: "EDAC MC0: 1 CE memory read error on CPU_SrcID#0_MC#0_Chan#0_DIMM#0"},
 	})
+	if mce := ApplyRules(SourceDmesg, []Entry{{Message: "mce: [Hardware Error]: Machine check events logged"}}); len(mce) != 1 {
+		t.Errorf("a machine check should fire: %+v", mce)
+	}
 	if len(out) != 1 || out[0].Severity != scan.SeverityError {
 		t.Errorf("real EDAC CE should fire: %+v", out)
 	}

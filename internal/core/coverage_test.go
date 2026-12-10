@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,6 +74,7 @@ func TestHistoryScanner(t *testing.T) {
 	for _, q := range []string{
 		"CREATE TABLE places (id INTEGER PRIMARY KEY, host TEXT)",
 		"CREATE TABLE history (id INTEGER PRIMARY KEY, session INTEGER, place_id INTEGER)",
+		"CREATE TABLE commands (id INTEGER PRIMARY KEY, argv TEXT)",
 		"INSERT INTO places VALUES (1, 'box'), (2, 'other')",
 		"INSERT INTO history(session, place_id) VALUES (7, 1), (7, 1), (3, 2)",
 	} {
@@ -99,8 +101,18 @@ func TestHistoryScanner(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
-	if len(out.Findings) != 1 || out.Findings[0].Check != "history.histdb_behind" {
-		t.Errorf("histdb has more entries than the files: %+v", out.Findings)
+	if len(out.Findings) != 0 {
+		t.Errorf("a histdb with more entries than the files is normal: %+v", out.Findings)
+	}
+	var recent strings.Builder
+	for i := range 6 {
+		fmt.Fprintf(&recent, ": %d:0;lost command %d\n", time.Now().Add(-5*time.Hour).Unix(), i)
+	}
+	if err := os.WriteFile(filepath.Join(home, "hist"), []byte(recent.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ = s.Scan(context.Background(), progress.Nop); len(out.Findings) != 1 || out.Findings[0].Check != "history.histdb_behind" {
+		t.Errorf("a week of commands histdb lacks: %+v", out.Findings)
 	}
 
 	s.Options.Session = 0

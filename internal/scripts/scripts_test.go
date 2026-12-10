@@ -74,7 +74,7 @@ func TestCommands(t *testing.T) {
 		"END",
 		"$name --flag",
 	}, "\n")
-	got := Commands(script)
+	got := Commands(&exec.Env{}, "/x/script", "bash", []byte(script))
 	want := []string{"apt-get", "cat", "jq", "sort", "termite"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
@@ -147,7 +147,7 @@ func TestScan(t *testing.T) {
 		"script.interpreter":      "gone",
 		"script.missing_commands": "calls",
 		"script.syntax":           "broken.py",
-		"script.dead":             "calls,gone",
+		"script.dead":             "gone",
 	} {
 		if strings.Join(got[check], ",") != want {
 			t.Errorf("%s: %v, want %s", check, got[check], want)

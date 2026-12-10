@@ -18,7 +18,7 @@ func scanAuth(ctx context.Context, opts Options) (SourceResult, error) {
 	if entries, ok, err := readSyslogFileFromPath(authLogPath, SourceAuth, opts.MaxLines); err != nil {
 		return out, err
 	} else if ok {
-		out.LinesRead = len(entries)
+		out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 		out.UsedFallback = authLogPath
 		out.Buckets = TopBuckets(entries, opts.TopBuckets)
 		out.Findings = ApplyRules(SourceAuth, entries)
@@ -29,7 +29,7 @@ func scanAuth(ctx context.Context, opts Options) (SourceResult, error) {
 	if err != nil {
 		return out, err
 	}
-	out.LinesRead = len(entries)
+	out.LinesRead, out.OlderSkipped = len(entries), olderSkipped(entries)
 	out.UsedFallback = "journalctl SYSLOG_FACILITY=4 + 10"
 	out.Buckets = TopBuckets(entries, opts.TopBuckets)
 	out.Findings = ApplyRules(SourceAuth, entries)

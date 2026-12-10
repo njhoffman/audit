@@ -109,7 +109,7 @@ var Rules = []Rule{
 		// error markers. Case-sensitive on purpose: "edac" inside a
 		// debug payload (e.g. dist-upgrade logs that quote package
 		// names) was triggering the case-insensitive form.
-		Pattern:  regexp.MustCompile(`Hardware Error\b|\bMCE:\s|\bEDAC\b[^\n]{0,80}\b(?:UE|CE|error)\b`),
+		Pattern:  regexp.MustCompile(`Hardware Error\b|\bEDAC\b[^\n]{0,80}\b(?:UE|CE|error)\b`),
 		Severity: scan.SeverityError,
 		Subject:  "hardware error reported",
 	},

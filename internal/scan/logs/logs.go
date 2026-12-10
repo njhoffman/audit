@@ -37,12 +37,16 @@ type Entry struct {
 	PID       string    `json:"pid,omitempty"`
 	Message   string    `json:"message"`
 	Raw       string    `json:"-"`
+	// older is set on a source's first entry: how many older ones MaxLines
+	// left out.
+	older int
 }
 
 // SourceResult is the per-source contribution to a logs scan.
 type SourceResult struct {
 	Source       Source         `json:"source"`
 	LinesRead    int            `json:"lines_read"`
+	OlderSkipped int            `json:"older_lines_skipped,omitempty"`
 	Buckets      []Bucket       `json:"top_buckets"`
 	Findings     []scan.Finding `json:"findings"`
 	Err          string         `json:"error,omitempty"`
@@ -68,7 +72,7 @@ type Options struct {
 	// TopBuckets is how many normalized patterns to report per source.
 	TopBuckets int
 
-	// MaxLines per source caps memory/log volume.
+	// MaxLines per source caps memory/log volume: its newest lines are read.
 	MaxLines int
 }
 
@@ -140,12 +144,16 @@ func Scan(ctx context.Context, opts Options) (*scan.Result, error) {
 
 	notRunYet := []string{}
 	errored := map[string]string{}
+	older := map[string]int{}
 	for _, sr := range per {
 		if sr.NotRunYet {
 			notRunYet = append(notRunYet, string(sr.Source))
 		}
 		if sr.Err != "" {
 			errored[string(sr.Source)] = sr.Err
+		}
+		if sr.OlderSkipped > 0 {
+			older[string(sr.Source)] = sr.OlderSkipped
 		}
 	}
 
@@ -161,6 +169,9 @@ func Scan(ctx context.Context, opts Options) (*scan.Result, error) {
 			"errors":              errored,
 		},
 		Findings: allFindings,
+	}
+	if len(older) > 0 {
+		res.Summary["older_lines_skipped"] = older
 	}
 	return res, nil
 }

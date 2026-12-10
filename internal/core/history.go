@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/exec"
@@ -104,8 +105,15 @@ func (s *HistoryScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outc
 		} else {
 			stats = append(stats, run.Stat{Group: "history", Name: "histdb this session", Value: "unavailable (SESSION is not set)"})
 		}
-		if total > entries {
-			fs = append(fs, finding.Finding{Command: "history", Check: "history.histdb_behind", Subject: "histdb", Kind: finding.Issue, Severity: finding.Warning, Message: fmt.Sprintf("histdb has %d more entries than configured history files", total-entries), Hint: "Run audit history sync to rebuild the zsh history file from histdb."})
+		// A few commands histdb was told to ignore are normal; a good part
+		// of a week's missing means its hook is not running.
+		if recent, missing, e := history.Unrecorded(ctx, s.Options, time.Now()); e != nil {
+			errs = append(errs, fmt.Sprintf("histdb: %v", e))
+		} else {
+			stats = append(stats, run.Stat{Group: "history", Name: "new this week", Value: fmt.Sprint(recent), Note: fmt.Sprintf("distinct commands; %d not in histdb", missing)})
+			if missing >= 5 && missing*4 >= recent {
+				fs = append(fs, finding.Finding{Command: "history", Check: "history.histdb_behind", Subject: "histdb", Kind: finding.Issue, Severity: finding.Warning, Message: "histdb is not recording: the history files have commands from this week that it lacks", Hint: "Check that your shell loads histdb's hooks (add-zsh-hook zshaddhistory _histdb-addhistory)."})
+			}
 		}
 	} else if !os.IsNotExist(e) {
 		errs = append(errs, fmt.Sprintf("histdb: %v", e))
