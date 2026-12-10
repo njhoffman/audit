@@ -1,6 +1,9 @@
 package repos
 
 import (
+	"os"
+	osexec "os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -53,7 +56,9 @@ func TestPlanSync(t *testing.T) {
 		repo("theirs", func(r *Repo) { r.Owner, r.Ahead = "them", 1; r.Path = gh + "/github.com/them/theirs" }),
 		repo("rebasing", func(r *Repo) { r.Behind, r.Operation = 1, "rebase" }),
 		repo("clean", func(r *Repo) {}),
-		repo("renamed", func(r *Repo) { r.Branch, r.Upstream, r.RemoteHEAD = "master", "origin/master", "master" }),
+		repo("renamed", func(r *Repo) {
+			r.Branch, r.Upstream, r.RemoteHEAD, r.RemoteHEADGone = "master", "origin/master", "master", true
+		}),
 	}
 	items[7].Meta = &Meta{Moved: "me/renamed2", DefaultBranch: "main"}
 	plan, unmatched := PlanSync(items, SyncOptions{User: "me"})
@@ -102,9 +107,76 @@ func TestPlanSync(t *testing.T) {
 	if plan2.Items[1].Skip != gh+"/github.com/me/x is already taken" {
 		t.Errorf("the second move is skipped: %+v", plan2.Items[1])
 	}
-	if got := syncSummary(plan); !strings.Contains(got["move github.com/me/x"], `mv -n -T "$1" "$2" move `+gh+"/github.com/someone/else-x "+gh+"/github.com/me/x") ||
-		got["relink github.com/me/x"] != "ln -sfn "+gh+"/github.com/me/x /h/git/x" {
+	if got := syncSummary(plan); !strings.Contains(got["move github.com/me/x"], `then git -C "$2" worktree repair; fi move `+gh+"/github.com/someone/else-x "+gh+"/github.com/me/x") ||
+		!strings.HasSuffix(got["relink github.com/me/x"], `ln -sfn "$1" "$2" relink `+gh+"/github.com/me/x /h/git/x "+gh+"/github.com/someone/else-x") {
 		t.Errorf("move: %v", got)
+	}
+}
+
+// A default branch that moved while the old branch is still there renames
+// nothing, a rename never pulls or pushes, and a URL with a token is left
+// alone.
+func TestPlanSyncLeavesBranchesAndTokens(t *testing.T) {
+	base := Repo{Path: "/r", Host: "github.com", Owner: "me", Name: "r", Remote: "https://github.com/me/r.git", Remotes: 1,
+		Branch: "master", Upstream: "origin/master", RemoteHEAD: "master", Behind: 1}
+	meta := &Meta{DefaultBranch: "main", Moved: "me/r2"}
+	plan := func(r Repo) map[string]string {
+		p, _ := PlanSync([]Item{{Repo: r, Meta: meta, IsMine: true}}, SyncOptions{User: "me", Push: true})
+		return syncSummary(p)
+	}
+	got := plan(base)
+	if !strings.HasPrefix(got["rename-branch github.com/me/r"], "skip: origin still has master") || strings.HasPrefix(got["fast-forward github.com/me/r"], "skip") {
+		t.Errorf("origin still has the old branch: %v", got)
+	}
+	r := base
+	r.RemoteHEADGone, r.RemoteCredentials = true, true
+	got = plan(r)
+	if !strings.Contains(got["rename-branch github.com/me/r"], "branch -m master main") || !strings.HasPrefix(got["fast-forward github.com/me/r"], "skip: the branch is being renamed") {
+		t.Errorf("a rename and no pull: %v", got)
+	}
+	if !strings.HasPrefix(got["set-url github.com/me/r"], "skip: the remote URL holds credentials") {
+		t.Errorf("a token is never dropped: %v", got)
+	}
+	r.Behind, r.Ahead = 0, 1
+	if got = plan(r); !strings.HasPrefix(got["push github.com/me/r"], "skip: the branch is being renamed") {
+		t.Errorf("a rename and no push: %v", got)
+	}
+}
+
+func TestMoveAndLinkScripts(t *testing.T) {
+	if _, err := osexec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	root := t.TempDir()
+	clone, want, link := filepath.Join(root, "old/clone"), filepath.Join(root, "new/clone"), filepath.Join(root, "link")
+	gitRun(t, root, "init", "-q", "-b", "main", clone)
+	gitRun(t, clone, "commit", "-q", "--allow-empty", "-m", "one")
+	gitRun(t, clone, "worktree", "add", "-q", filepath.Join(root, "wt"), "-b", "side")
+	if err := os.Symlink(clone, link); err != nil {
+		t.Fatal(err)
+	}
+	sh := func(args ...string) error { return osexec.Command("sh", append([]string{"-c"}, args...)...).Run() } // #nosec G204 -- fixed scripts
+	if sh(linkScript, "relink", want, link, clone) == nil {
+		t.Error("no link to a clone that did not move")
+	}
+	if to, _ := os.Readlink(link); to != clone {
+		t.Errorf("the link stays: %s", to)
+	}
+	if err := sh(moveScript, "move", clone, want); err != nil {
+		t.Fatal(err)
+	}
+	if err := sh(linkScript, "relink", want, link, clone); err != nil {
+		t.Fatal(err)
+	}
+	if to, _ := os.Readlink(link); to != want {
+		t.Errorf("the link follows the move: %s", to)
+	}
+	gitRun(t, filepath.Join(root, "wt"), "status") // the worktree still works
+	if err := os.MkdirAll(clone, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if sh(moveScript, "move", clone, want) == nil {
+		t.Error("a taken target fails")
 	}
 }
 

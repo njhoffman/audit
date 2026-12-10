@@ -117,6 +117,14 @@ func RepoStateLine(r Repo) string {
 	return fmt.Sprintf("+%d -%d", r.Ahead, r.Behind)
 }
 
+// moveScript moves the clone $1 to $2; linked worktrees hold absolute
+// paths, which git then repairs. mv -n exits 0 when it declines.
+const moveScript = `mkdir -p "$(dirname "$2")" && mv -n -T "$1" "$2" && [ ! -e "$1" ] || exit 1; if [ -f "$2/.git" ] || [ -d "$2/.git/worktrees" ]; then git -C "$2" worktree repair; fi`
+
+// linkScript points the symlink $2 at the moved clone $1, unless the move
+// from $3 did not happen.
+const linkScript = `if [ ! -d "$1" ] || [ -e "$3" ]; then echo "$3 was not moved to $1" >&2; exit 1; fi; ln -sfn "$1" "$2"`
+
 func planRepo(it Item, o SyncOptions, claimed map[string]bool) []packages.Planned {
 	r := it.Repo
 	var out []packages.Planned
@@ -124,9 +132,14 @@ func planRepo(it Item, o SyncOptions, claimed map[string]bool) []packages.Planne
 		return nil
 	}
 	m := it.Meta
+	renamed := false
 	if m != nil && m.Error == "" && m.Moved != "" && r.OnGitHub() {
 		if u := MovedURL(r.Remote, r.Owner, r.Name, m.Moved); u != "" {
-			out = append(out, planned(r, ActionSetURL, r.Remote, u, gitArgs(r.Path, "remote", "set-url", "origin", u)...))
+			if r.RemoteCredentials {
+				out = append(out, skip(r, ActionSetURL, r.Remote, "the remote URL holds credentials; change it to "+u+" by hand"))
+			} else {
+				out = append(out, planned(r, ActionSetURL, r.Remote, u, gitArgs(r.Path, "remote", "set-url", "origin", u)...))
+			}
 		}
 	}
 	if m != nil && m.Error == "" && m.DefaultBranch != "" && r.RemoteHEAD != "" && r.RemoteHEAD != m.DefaultBranch {
@@ -134,12 +147,17 @@ func planRepo(it Item, o SyncOptions, claimed map[string]bool) []packages.Planne
 		out = append(out, planned(r, ActionSetHead, old, nw, gitArgs(r.Path, "remote", "set-head", "origin", "--auto")...))
 		if r.Branch == old && !r.Detached {
 			// Renaming a branch leaves the working tree alone, so only an
-			// operation in progress stands in the way.
-			if r.Operation == "" {
+			// operation in progress stands in the way. A branch origin still
+			// has was not renamed: the default moved to another branch.
+			switch {
+			case !r.RemoteHEADGone:
+				out = append(out, skip(r, ActionRename, old, "origin still has "+old+"; switch to "+nw+" by hand"))
+			case r.Operation == "":
+				renamed = true
 				out = append(out,
 					planned(r, ActionRename, old, nw, gitArgs(r.Path, "branch", "-m", old, nw)...),
 					planned(r, ActionTrack, "origin/"+old, "origin/"+nw, gitArgs(r.Path, "branch", "--set-upstream-to=origin/"+nw, nw)...))
-			} else {
+			default:
 				out = append(out, skip(r, ActionRename, old, "a "+r.Operation+" is in progress; rename the branch after it"))
 			}
 		}
@@ -147,6 +165,8 @@ func planRepo(it Item, o SyncOptions, claimed map[string]bool) []packages.Planne
 	state := RepoStateLine(r)
 	switch {
 	case r.Behind == 0:
+	case renamed:
+		out = append(out, skip(r, ActionPull, state, "the branch is being renamed; sync again"))
 	case r.Operation != "":
 		out = append(out, skip(r, ActionPull, state, "a "+r.Operation+" is in progress"))
 	case r.Dirty() || r.Conflicts > 0:
@@ -160,6 +180,8 @@ func planRepo(it Item, o SyncOptions, claimed map[string]bool) []packages.Planne
 	}
 	if r.Ahead > 0 && r.Behind == 0 && r.Upstream != "" && !r.Detached {
 		switch {
+		case renamed:
+			out = append(out, skip(r, ActionPush, state, "the branch is being renamed; sync again"))
 		case !o.Push:
 			out = append(out, skip(r, ActionPush, state, "unpushed commits; pass --push to push your own repos"))
 		case !r.Mine(o.User):
@@ -184,10 +206,10 @@ func planRepo(it Item, o SyncOptions, claimed map[string]bool) []packages.Planne
 			}
 			claimed[strings.ToLower(want)] = true
 			out = append(out, planned(r, ActionMove, r.Path, want,
-				"sh", "-c", `mkdir -p "$(dirname "$2")" && mv -n -T "$1" "$2"`, "move", r.Path, want))
+				"sh", "-c", moveScript, "move", r.Path, want))
 			for _, l := range o.Links {
 				if l.Target == r.Path || filepath.Clean(l.Target) == r.Path {
-					out = append(out, planned(r, ActionLink, l.Target, want, "ln", "-sfn", want, l.Path))
+					out = append(out, planned(r, ActionLink, l.Target, want, "sh", "-c", linkScript, "relink", want, l.Path, r.Path))
 				}
 			}
 		}

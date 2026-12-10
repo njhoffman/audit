@@ -42,11 +42,16 @@ type Repo struct {
 	Behind   int    `json:"behind"`
 	// RemoteHEAD is the default branch origin had at the last fetch.
 	RemoteHEAD string `json:"remote_head,omitempty"`
-	Staged     int    `json:"staged"`
-	Modified   int    `json:"modified"`
-	Untracked  int    `json:"untracked"`
-	Conflicts  int    `json:"conflicts"`
-	Stashes    int    `json:"stashes"`
+	// RemoteHEADGone is set when origin no longer had that branch.
+	RemoteHEADGone bool `json:"remote_head_gone,omitempty"`
+	// RemoteCredentials is set when the remote URL holds a password or
+	// token, which Remote leaves out.
+	RemoteCredentials bool `json:"remote_credentials,omitempty"`
+	Staged            int  `json:"staged"`
+	Modified          int  `json:"modified"`
+	Untracked         int  `json:"untracked"`
+	Conflicts         int  `json:"conflicts"`
+	Stashes           int  `json:"stashes"`
 	// Operation is a merge, rebase, cherry-pick, revert or bisect in
 	// progress.
 	Operation  string    `json:"operation,omitempty"`
@@ -221,6 +226,7 @@ func Inspect(ctx context.Context, env *exec.Env, path string) Repo {
 	}
 	if u != "" {
 		r.Remote = StripCredentials(u)
+		r.RemoteCredentials = r.Remote != u
 		r.Host, r.Owner, r.Name = ParseRemote(r.Remote)
 	}
 	if lc := git(ctx, env, path, "log", "-1", "--format=%ct"); lc.OK() {
@@ -241,6 +247,7 @@ func Inspect(ctx context.Context, env *exec.Env, path string) Repo {
 		if b, err := os.ReadFile(filepath.Join(dir, "refs", "remotes", "origin", "HEAD")); err == nil { // #nosec G304 -- inside a repo
 			if ref, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "ref: refs/remotes/origin/"); ok {
 				r.RemoteHEAD = ref
+				r.RemoteHEADGone = !hasRemoteBranch(dir, ref)
 			}
 		}
 	}
@@ -248,6 +255,25 @@ func Inspect(ctx context.Context, env *exec.Env, path string) Repo {
 		r.Language = Language(strings.Split(ls.Stdout, "\x00"))
 	}
 	return r
+}
+
+// hasRemoteBranch reports whether the clone with git directory dir knows
+// origin's branch, as a loose or packed ref.
+func hasRemoteBranch(dir, branch string) bool {
+	ref := "refs/remotes/origin/" + branch
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(ref))); err == nil { // #nosec G703 -- only whether it exists
+		return true
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "packed-refs")) // #nosec G304 -- inside a repo
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasSuffix(strings.TrimRight(line, "\r"), " "+ref) {
+			return true
+		}
+	}
+	return false
 }
 
 // remoteURLs reads the remotes from the repo's config file, falling back to

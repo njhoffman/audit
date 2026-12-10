@@ -151,8 +151,16 @@ func TestInspect(t *testing.T) {
 	r := Inspect(ctx, env, clone)
 	if r.Error != "" || r.Branch != "main" || r.Upstream != "origin/main" || r.Modified != 1 || r.Untracked != 1 ||
 		r.Remote != "https://github.com/o/r.git" || r.Owner != "o" || r.Name != "r" || r.Remotes != 1 ||
-		r.Language != "go" || r.LastCommit.IsZero() || r.RemoteHEAD != "main" || r.Empty {
+		r.Language != "go" || r.LastCommit.IsZero() || r.RemoteHEAD != "main" || r.RemoteHEADGone || !r.RemoteCredentials || r.Empty {
 		t.Errorf("clone: %+v", r)
+	}
+	gitRun(t, clone, "pack-refs", "--all")
+	if r := Inspect(ctx, env, clone); r.RemoteHEADGone {
+		t.Error("a packed remote branch is still there")
+	}
+	gitRun(t, clone, "update-ref", "-d", "refs/remotes/origin/main")
+	if r := Inspect(ctx, env, clone); !r.RemoteHEADGone {
+		t.Error("a pruned remote branch is gone")
 	}
 	empty := filepath.Join(root, "empty")
 	gitRun(t, root, "init", "-q", empty)
