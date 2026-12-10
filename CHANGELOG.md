@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `files clean -C appcache`: other programs' large `~/.cache` directories, which may hold downloaded models or history, go to the trash. The default `cache` category no longer deletes them; it only deletes caches known to be rebuilt.
+
+### Changed
+
+- `configs clean` plans only configs named like an uninstalled apt package; the others matched no program but may be in use, so name their paths to remove them.
+- Masked systemd units are informational: masking is deliberate.
+- With no firewall active and ports open to the network, `security.firewall` is a warning.
+
+### Fixed
+
+- `files clean` no longer deletes build directories in use. A project counts as idle only when none of its files, its git log, its builds or its venv changed or ran for `files.stale_after`, and nothing running or any systemd unit uses the directory; the plan checks again.
+- `files clean` no longer runs `docker system prune`, which also deleted stopped containers; it clears docker's build cache, and `containers clean` has the rest.
+- Only ELF core files count as core dumps, not any large file named `core`.
+- `config.orphaned` no longer lists what is in use: entries on PATH or fpath, named in shell startup files or audit's config, changed in the last 30 days, or whose whole name is a desktop one (`gtk-3.0`, `mimeapps.list`).
+- A scan that could not look at everything (a container engine down, a package manager failing, shellcheck timing out, a skipped AI review) no longer marks the tasks it missed as fixed.
+- The firewall check no longer calls ufw active while it is off.
+- Masked units are no longer critical `services.unit_file_writable` findings.
+- The dashboard fits short terminals: the rows scroll, and the status, help and questions always show.
+- The task list's cursor stays on its task when the list re-sorts, so a key never acts on another one.
+
 ## [0.72.0] - 2026-12-10
 
 ### Added

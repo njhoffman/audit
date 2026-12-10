@@ -30,24 +30,24 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ## 13. Data safety
 
-- [ ] **files clean deletes build directories still in use.** (p1) [bug] (added 2026-12-10)
+- [x] **files clean deletes build directories still in use.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   "Idle" is the mtime of the build directory itself (internal/files/walk.go `dir`), which
   moves only when a direct child is added or removed, so a `.venv` or `target/` used daily
   looks idle after `files.stale_after` and the default plan removes it with `rm -rf`; the
   re-check before deleting (clean.go `changedSince`) uses the same mtime. Judge the project
   instead: newest of its source files, lockfile and `.git/logs/HEAD`, and skip a venv a
   running process uses.
-- [ ] **files clean's default cache category removes more than caches.** (p1) [bug] (added 2026-12-10)
+- [x] **files clean's default cache category removes more than caches.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   internal/files/caches.go: docker's entry is `docker system prune -f`, which also deletes
   every stopped container, bypassing `containers clean`'s 30 days and its plan; and any
   child of `~/.cache` of 200 MB or more with no cleaner of its own is `rm -rf`ed, which
   would include downloaded models (huggingface) and JetBrains' local history. Prune only
   images and build cache, and make unknown `~/.cache` directories opt-in or trash them.
-- [ ] **files clean takes any file named core for a core dump.** (p1) [bug] (added 2026-12-10)
+- [x] **files clean takes any file named core for a core dump.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   internal/files/walk.go `coreRe` matches the name `core` or `core.N` over 1 MB, with no
   look at the contents, and the default plan deletes it without the trash. Require an ELF
   core header (ET_CORE) when scanning and again before deleting, and skip files git tracks.
-- [ ] **configs clean plans live data as orphaned configs.** (p1) [bug] (added 2026-12-10)
+- [x] **configs clean plans live data as orphaned configs.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   config.orphaned (129 findings) lists `~/.zinit` (which PATH runs programs from),
   `~/.histdb` (which `audit history` reads), gtk-3.0, mimeapps.list and more. `entries`
   (internal/configs/configs.go) strips the extension before the name is matched (gtk-3.0
@@ -55,7 +55,7 @@ them from being noise (one per check, dismissable like ignore rules).
   startup, or is named in audit's own config. `configs clean` trashes them all, so it is
   recoverable. Match the full name first, own those paths, and have clean plan only names
   that match an uninstalled apt package unless paths are given.
-- [ ] **A failed or partial scan marks its tasks fixed.** (p1) [bug] (added 2026-12-10)
+- [x] **A failed or partial scan marks its tasks fixed.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   `reconcile` (internal/core/core.go) ignores the run's errors, so a source that could not
   be read (docker stopped, shellcheck past its 60 s, `uv tool list` failing) resolves every
   task it owns, logs them as fixed and reopens them next scan. Let a scanner name the checks
@@ -84,12 +84,12 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ## 14. Wrong or noisy findings
 
-- [ ] **The firewall check calls a disabled ufw active.** (p1) [bug] (added 2026-12-10)
+- [x] **The firewall check calls a disabled ufw active.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   internal/scan/security/security.go trusts `systemctl is-active ufw`, which says active for
   its one-shot unit even when ufw is off. On minerva it is off (`ENABLED=no` in
   /etc/ufw/ufw.conf), yet audit reports no finding and "firewall ufw", with ports exposed.
   Require ENABLED=yes too, and make no firewall with exposed ports a warning.
-- [ ] **Masked systemd units become critical findings.** (p1) [bug] (added 2026-12-10)
+- [x] **Masked systemd units become critical findings.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   A masked unit links to /dev/null; `unitFilePermFindings`
   (internal/scan/services/findings.go) follows the link and reports "anyone can rewrite
   ExecStart" (4 false criticals now). The same units make 4 services.masked warnings and 8
@@ -136,12 +136,12 @@ them from being noise (one per check, dismissable like ignore rules).
 
 ## 15. Dashboard and prompts
 
-- [ ] **The dashboard cuts off its help and questions on short terminals.** (p1) [bug] (added 2026-12-10)
+- [x] **The dashboard cuts off its help and questions on short terminals.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   Since 0.71.0 (bubbletea 2) a screen taller than the terminal loses its bottom instead of
   its top, so under about 22 rows the dashboard hides the help, the status and the y/n
   question before a packages rescan, which then looks hung. Scroll the rows, drop the
   legend, usage and description first, and pin status and help (internal/tui/tui.go `view`).
-- [ ] **Task list keys can act on the wrong task.** (p1) [bug] (added 2026-12-10)
+- [x] **Task list keys can act on the wrong task.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   `setRows` (internal/tui/tasks.go) keeps the cursor's row number, so after a task changes
   status or a rescan finishes, the list re-sorts under it and the next key (done, won't do,
   fix with AI) hits another task. Keep the selected task's ID instead.
