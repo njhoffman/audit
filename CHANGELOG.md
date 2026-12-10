@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The terminal UI runs on version 2 of the charm libraries (bubbletea, bubbles, lipgloss, glamour, log); version 1 is deprecated and gets no more fixes. audit no longer asks the terminal for its colors at startup, and tables end without trailing spaces.
+
+### Fixed
+
+- `--no-color` and `no_color` apply to the whole dashboard, not only its reports.
+
 ## [0.70.2] - 2026-12-10
 
 ### Fixed

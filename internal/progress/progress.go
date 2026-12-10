@@ -10,7 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/charmbracelet/bubbles/progress"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 )
@@ -68,7 +70,11 @@ func New(enabled bool) Reporter {
 	if !enabled || !term.IsTerminal(fd) {
 		return Nop
 	}
-	return NewBar(os.Stderr, func() int {
+	profile := max(colorprofile.Detect(os.Stderr, os.Environ()), colorprofile.ASCII) // NoTTY would drop the line clearing too
+	if os.Getenv("NO_COLOR") != "" {
+		profile = colorprofile.ASCII
+	}
+	return NewBar(&colorprofile.Writer{Forward: os.Stderr, Profile: profile}, func() int {
 		w, _, err := term.GetSize(fd)
 		if err != nil {
 			return 80
@@ -101,7 +107,8 @@ func NewBar(out io.Writer, width func() int) *Bar {
 	return &Bar{
 		out:   out,
 		width: width,
-		bar:   progress.New(progress.WithDefaultGradient(), progress.WithWidth(28), progress.WithoutPercentage()),
+		bar: progress.New(progress.WithColors(lipgloss.Color("#5A56E0"), lipgloss.Color("#EE6FF8")),
+			progress.WithFillCharacters('█', '░'), progress.WithWidth(28), progress.WithoutPercentage()),
 	}
 }
 

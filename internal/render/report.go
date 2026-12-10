@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/glamour"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/glamour/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
@@ -49,7 +49,7 @@ func (p *Printer) Banner(r *run.Run, th config.Thresholds, saved bool, hint stri
 		box := p.style().Bold(true).Foreground(lipgloss.Color("9")).
 			Border(lipgloss.ThickBorder()).BorderForeground(lipgloss.Color("9")).Padding(0, 1)
 		if p.Width > 10 && ansi.StringWidth(msg)+4 > p.Width {
-			box = box.Width(p.Width - 2)
+			box = box.Width(p.Width)
 		}
 		return box.Render(msg)
 	case run.Stale:
@@ -154,7 +154,7 @@ func analysisMeta(a *run.Analysis, now time.Time) string {
 
 func (p *Printer) markdown(md string) string {
 	style := "dark"
-	if p.r.ColorProfile() == termenv.Ascii {
+	if p.profile == colorprofile.NoTTY {
 		style = "notty"
 	}
 	wrap := 0

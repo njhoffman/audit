@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 	"github.com/spf13/cobra"
 
 	"github.com/njhoffman/audit/internal/core"
@@ -147,9 +147,9 @@ func (a *app) packageLines(items []packages.Item) []string {
 	// Colored even through a pipe (fzf and fzx read these with --ansi),
 	// unless colors are off by flag, NO_COLOR or no_color.
 	var buf bytes.Buffer
-	profile := termenv.ANSI256
+	profile := colorprofile.ANSI256
 	if a.flags.noColor || os.Getenv("NO_COLOR") != "" || (a.cfg != nil && a.cfg.NoColor) {
-		profile = termenv.Ascii
+		profile = colorprofile.NoTTY
 	}
 	p := render.NewProfile(&buf, profile, 0)
 	p.Now = timeNow

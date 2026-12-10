@@ -53,24 +53,24 @@ them from being noise (one per check, dismissable like ignore rules).
   dedicated `ai-review` check, deduped against the existing findings.
   Decisions: which commands it applies to; cost limit per scan; whether
   AI-sourced findings get a lower default priority.
-- [ ] **Show remaining AI usage on the dashboard.** (p3) [feature] (added 2026-11-05) Before an AI
+- [~] **Show remaining AI usage on the dashboard.** (p3) [feature] (added 2026-11-05) Before an AI
   review or fix, show how much of the provider's usage window is left, and skip
   automatic reviews (above) when it is under a threshold. Needs research first:
   `claude` and `codex` report usage differently (rate-limit info in session
   output, cost per call in our cache); the cost summed from `llm_cache` is a
   fallback that only counts audit's own calls.
 
-## 13. Review of 2026-12-10
+## Completed
 
-- [ ] **Move the terminal UI to the charm v2 modules.** (p3) [chore] (added 2026-12-10) The
+### Review of 2026-12-10 (completed 2026-12-10)
+
+- [x] **Move the terminal UI to the charm v2 modules.** (p3) [chore] (added 2026-12-10) (done 2026-12-10 16:56) The
   github.com/charmbracelet bubbles, bubbletea, glamour, lipgloss and log
   modules in go.mod are marked deprecated in favor of charm.land/*/v2 (`go
   list -m -u`), so fixes will stop reaching v1. It is a breaking API change
   for internal/tui, internal/render and internal/log, and CLAUDE.md names
   the old log path; move all five in one change, with a look at the
   dashboard.
-
-## Completed
 
 ### Rescan everything and run unattended (completed 2026-11-26)
 

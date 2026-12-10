@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/njhoffman/audit/internal/config"
@@ -187,10 +189,10 @@ func TestCountLegendSeparator(t *testing.T) {
 	p, _ := printer(0)
 	cc := NewCountColumns([]CommandStatus{{Command: "a", Latest: &store.RunInfo{Counts: finding.Counts{finding.Error: 1}},
 		Open: map[todo.Priority]int{todo.High: 1}}})
-	if l := p.CountLegend(cc, 30); !slices.Equal(separatorColumns(l), []int{30}) {
+	if l := plain(p.CountLegend(cc, 30)); !slices.Equal(separatorColumns(l), []int{30}) {
 		t.Errorf("separator not at column 30: %q", l)
 	}
-	if l := p.CountLegend(cc, 5); !strings.Contains(l, "error  │ tasks") {
+	if l := plain(p.CountLegend(cc, 5)); !strings.Contains(l, "error  │ tasks") {
 		t.Errorf("too narrow keeps two spaces: %q", l)
 	}
 }
@@ -461,7 +463,7 @@ func TestCollapsedLineNamesSubject(t *testing.T) {
 		{"", "nothing to name", "nothing to name"},
 		{"only", "", "only"},
 	} {
-		got := p.findingLine(finding.Finding{Check: "c.d", Severity: finding.Info, Subject: c.subject, Message: c.message})
+		got := plain(p.findingLine(finding.Finding{Check: "c.d", Severity: finding.Info, Subject: c.subject, Message: c.message}))
 		if want := "  ○ c.d  " + c.want; got != want {
 			t.Errorf("%q, %q:\n got %q\nwant %q", c.subject, c.message, got, want)
 		}
@@ -480,7 +482,7 @@ func TestCountColumnsAlign(t *testing.T) {
 	cc := NewCountColumns(rows)
 	var got []string
 	for _, r := range rows {
-		got = append(got, p.RunCounts(cc, r)+" | "+p.TaskCounts(cc, r.Open))
+		got = append(got, plain(p.RunCounts(cc, r))+" | "+plain(p.TaskCounts(cc, r.Open)))
 	}
 	want := []string{
 		"● 8  ▲ 88  ○ 54 | ● 3  ◆  5",
@@ -491,10 +493,10 @@ func TestCountColumnsAlign(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if l := p.CountLegend(cc, 0); l != "findings ● error  ▲ warning  ○ info  │ tasks ● high  ◆ low" {
+	if l := plain(p.CountLegend(cc, 0)); l != "findings ● error  ▲ warning  ○ info  │ tasks ● high  ◆ low" {
 		t.Errorf("legend %q", l)
 	}
-	if l := p.CountLegend(NewCountColumns(nil), 0); l != "" {
+	if l := plain(p.CountLegend(NewCountColumns(nil), 0)); l != "" {
 		t.Errorf("no counts, no legend: %q", l)
 	}
 	// Each priority marker is its mapped severity's, and the unmapped
@@ -567,7 +569,7 @@ func TestRunCountsDelta(t *testing.T) {
 	cc := NewCountColumns(rows)
 	// The resolved count keeps its column when a row has nothing added.
 	for i, want := range []string{"▲ 4  +3 -5", "▲ 2     -1", "▲ 2", "▲ 2"} {
-		if got := p.RunCounts(cc, rows[i]); got != want {
+		if got := plain(p.RunCounts(cc, rows[i])); got != want {
 			t.Errorf("%s: %q, want %q", rows[i].Command, got, want)
 		}
 	}
@@ -579,11 +581,11 @@ func TestRunCountsDelta(t *testing.T) {
 		{Command: "c", Latest: &store.RunInfo{Counts: finding.Counts{finding.Warning: 1}}, Delta: &Delta{Resolved: 10}},
 	}
 	cc = NewCountColumns(rows)
-	if l := p.CountLegend(cc, 0); strings.Contains(l, "new") || strings.Contains(l, "resolved") {
+	if l := plain(p.CountLegend(cc, 0)); strings.Contains(l, "new") || strings.Contains(l, "resolved") {
 		t.Errorf("the deltas are not in the legend: %q", l)
 	}
 	for i, want := range []string{"● 1  ▲ 12  +12", "● 3         +1  -2", "     ▲  1      -10"} {
-		if got := p.RunCounts(cc, rows[i]); got != want {
+		if got := plain(p.RunCounts(cc, rows[i])); got != want {
 			t.Errorf("%s: %q, want %q", rows[i].Command, got, want)
 		}
 	}
@@ -605,4 +607,44 @@ func separatorColumns(out string) []int {
 		}
 	}
 	return cols
+}
+
+// plain is s without escape codes: the Printer's strings are in full color,
+// reduced to the profile only as they are written.
+func plain(s string) string { return ansi.Strip(s) }
+
+func TestPrinterProfiles(t *testing.T) {
+	out := func(profile colorprofile.Profile) string {
+		var b strings.Builder
+		p := NewProfile(&b, profile, 60)
+		p.println(p.heading("Issues") + p.label().Render(" x"))
+		p.table([]column{{title: "A"}, {title: "B"}, {title: "C"}}, [][]string{{"1", "2", ""}, {"", "", ""}},
+			func(int, int) lipgloss.Style { return p.fg("9").Underline(true) })
+		return b.String()
+	}
+	if got := out(colorprofile.NoTTY); got != "Issues x\nA  B  C\n1  2\n\n" {
+		t.Errorf("no color writes no escape codes or trailing spaces: %q", got)
+	}
+	if got := out(colorprofile.ANSI256); !strings.Contains(got, "38;5;248") {
+		t.Errorf("256 colors are kept: %q", got)
+	}
+	if got := out(colorprofile.ANSI); strings.Contains(got, "38;5") || !strings.Contains(got, "\x1b[") {
+		t.Errorf("256 colors become basic ones: %q", got)
+	}
+}
+
+func TestBannerFitsWidth(t *testing.T) {
+	p, _ := printer(60)
+	r := sampleRun(0)
+	r.FinishedAt = p.Now().Add(-90 * 24 * time.Hour)
+	box := p.Banner(r, config.Thresholds{Warn: time.Hour, Old: 2 * time.Hour}, true, "audit system --rescan")
+	lines := strings.Split(plain(box), "\n")
+	for _, l := range lines {
+		if w := ansi.StringWidth(l); w != 60 {
+			t.Errorf("banner line is %d wide, want 60: %q", w, l)
+		}
+	}
+	if len(lines) < 4 {
+		t.Errorf("want a wrapped box:\n%s", box)
+	}
 }

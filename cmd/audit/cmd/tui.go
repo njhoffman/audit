@@ -12,8 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/core"
@@ -52,8 +51,12 @@ func runTodoEditor(ctx context.Context, a *app, f todo.Filter) error {
 }
 
 func (a *app) tuiOptions() []tui.Option {
-	return []tui.Option{tui.WithClock(timeNow), tui.WithKeys(a.cfg.TUI.Keys), tui.WithHome(a.env.Home),
+	opts := []tui.Option{tui.WithClock(timeNow), tui.WithKeys(a.cfg.TUI.Keys), tui.WithHome(a.env.Home),
 		tui.WithGlyphs(render.GlyphsFor(a.cfg.Display.NerdFonts))}
+	if a.noColorTUI() {
+		opts = append(opts, tui.WithoutColor())
+	}
+	return opts
 }
 
 func (b tuiBackend) Statuses(ctx context.Context) ([]render.CommandStatus, error) {
@@ -150,22 +153,22 @@ func (b tuiBackend) printer(buf *bytes.Buffer, width int) *render.Printer {
 	return p
 }
 
-func (b tuiBackend) profile() termenv.Profile {
+func (b tuiBackend) profile() colorprofile.Profile {
 	switch {
 	case b.a.flags.noColor || b.a.cfg.NoColor || os.Getenv("NO_COLOR") != "":
-		return termenv.Ascii
+		return colorprofile.NoTTY
 	case b.forceColor:
-		return termenv.ANSI256
+		return colorprofile.ANSI256
 	case b.a.noColorTUI():
-		return termenv.Ascii
+		return colorprofile.NoTTY
 	}
-	return lipgloss.ColorProfile()
+	return render.DetectProfile(os.Stdout)
 }
 
 // noColorTUI is noColor without the redirected-stdout rule, which never
 // applies inside the full-screen UI.
 func (a *app) noColorTUI() bool {
-	return a.flags.noColor || a.cfg.NoColor || lipgloss.ColorProfile() == termenv.Ascii
+	return a.flags.noColor || a.cfg.NoColor || render.DetectProfile(os.Stdout) == colorprofile.NoTTY
 }
 
 // Packages implements tui.Backend with the saved full packages run, as

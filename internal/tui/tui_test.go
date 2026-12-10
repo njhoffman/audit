@@ -9,10 +9,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 
-	tea "github.com/charmbracelet/bubbletea"
+	bkey "charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/njhoffman/audit/internal/config"
 	"github.com/njhoffman/audit/internal/finding"
@@ -215,18 +217,22 @@ func drive(t *testing.T, m *Model, cmd tea.Cmd) {
 	}
 }
 
+// view is the screen without its colors.
+func view(m *Model) string { return ansi.Strip(m.view()) }
+
 func key(t *testing.T, m *Model, k string) {
 	t.Helper()
-	var msg tea.KeyMsg
+	var msg tea.KeyPressMsg
 	switch k {
 	case "enter":
-		msg = tea.KeyMsg{Type: tea.KeyEnter}
+		msg.Code = tea.KeyEnter
 	case "esc":
-		msg = tea.KeyMsg{Type: tea.KeyEsc}
+		msg.Code = tea.KeyEsc
 	case "down":
-		msg = tea.KeyMsg{Type: tea.KeyDown}
+		msg.Code = tea.KeyDown
 	default:
-		msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+		msg.Code, _ = utf8.DecodeRuneInString(k)
+		msg.Text = k
 	}
 	_, cmd := m.Update(msg)
 	drive(t, m, cmd)
@@ -243,7 +249,7 @@ func start(t *testing.T, f *fake, opts ...Option) *Model {
 
 func TestDashboardShowsCommandsAndAges(t *testing.T) {
 	m := start(t, newFake())
-	v := m.View()
+	v := view(m)
 	for _, s := range []string{"system", "environment", "packages", "1h", "10d", "never", "● 2       │ ● 2", "│ OPEN TASKS", "findings ● error", "│ tasks ● high", "✓ none"} {
 		if !strings.Contains(v, s) {
 			t.Errorf("dashboard missing %q:\n%s", s, v)
@@ -263,15 +269,15 @@ func TestDashboardShowsCommandsAndAges(t *testing.T) {
 
 func TestDashboardDescribesSelectedCommand(t *testing.T) {
 	m := start(t, newFake(), WithDescriptions(map[string]string{"system": "Scan processes", "environment": "Check the shell"}))
-	if v := m.View(); !strings.Contains(v, "Scan processes") || strings.Contains(v, "Check the shell") {
+	if v := view(m); !strings.Contains(v, "Scan processes") || strings.Contains(v, "Check the shell") {
 		t.Errorf("the first row's description:\n%s", v)
 	}
 	key(t, m, "j")
-	if v := m.View(); !strings.Contains(v, "Check the shell") || strings.Contains(v, "Scan processes") {
+	if v := view(m); !strings.Contains(v, "Check the shell") || strings.Contains(v, "Scan processes") {
 		t.Errorf("the description follows the cursor:\n%s", v)
 	}
 	key(t, m, "j") // packages: no description, no line
-	if v := m.View(); strings.Contains(v, "Check the shell") || strings.Contains(v, "Scan processes") {
+	if v := view(m); strings.Contains(v, "Check the shell") || strings.Contains(v, "Scan processes") {
 		t.Errorf("no description for packages:\n%s", v)
 	}
 }
@@ -284,8 +290,8 @@ func TestDashboardOpensReport(t *testing.T) {
 	if m.screen != screenReport || m.reportCmd != "environment" {
 		t.Fatalf("screen=%v cmd=%q", m.screen, m.reportCmd)
 	}
-	if !strings.Contains(m.View(), "report of environment") {
-		t.Errorf("report not shown:\n%s", m.View())
+	if !strings.Contains(view(m), "report of environment") {
+		t.Errorf("report not shown:\n%s", view(m))
 	}
 	key(t, m, "esc")
 	if m.screen != screenDashboard {
@@ -299,8 +305,8 @@ func TestNeverRunReportOffersScan(t *testing.T) {
 	key(t, m, "j")
 	key(t, m, "j") // stays on the last row
 	key(t, m, "enter")
-	if m.reportCmd != "packages" || !strings.Contains(m.View(), "never run") {
-		t.Errorf("want never-run notice for packages:\n%s", m.View())
+	if m.reportCmd != "packages" || !strings.Contains(view(m), "never run") {
+		t.Errorf("want never-run notice for packages:\n%s", view(m))
 	}
 }
 
@@ -311,8 +317,8 @@ func TestRescanFromDashboard(t *testing.T) {
 	if len(f.rescans) != 1 || f.rescans[0] != "system" {
 		t.Fatalf("rescans %v", f.rescans)
 	}
-	if m.busy != "" || !strings.Contains(m.View(), "system scanned; 3 task(s) updated") {
-		t.Errorf("want completion status:\n%s", m.View())
+	if m.busy != "" || !strings.Contains(view(m), "system scanned; 3 task(s) updated") {
+		t.Errorf("want completion status:\n%s", view(m))
 	}
 }
 
@@ -333,8 +339,8 @@ func TestTodosChangeStatusAndNote(t *testing.T) {
 	if m.screen != screenTodos || len(m.tasks) != 2 {
 		t.Fatalf("screen=%v tasks=%d", m.screen, len(m.tasks))
 	}
-	if !strings.Contains(m.View(), "edit sshd_config") {
-		t.Errorf("selected task's hint should show:\n%s", m.View())
+	if !strings.Contains(view(m), "edit sshd_config") {
+		t.Errorf("selected task's hint should show:\n%s", view(m))
 	}
 	key(t, m, "i")
 	if len(f.setCalls) != 1 || f.setCalls[0] != todo.InProgress {
@@ -394,8 +400,8 @@ func TestSetStatusErrorShows(t *testing.T) {
 	m := start(t, f)
 	key(t, m, "t")
 	key(t, m, "d")
-	if !strings.Contains(m.View(), "db locked") {
-		t.Errorf("error not shown:\n%s", m.View())
+	if !strings.Contains(view(m), "db locked") {
+		t.Errorf("error not shown:\n%s", view(m))
 	}
 }
 
@@ -404,7 +410,7 @@ func TestStandaloneTodosQuitOnEsc(t *testing.T) {
 	if m.screen != screenTodos || len(m.tasks) != 1 {
 		t.Fatalf("screen=%v tasks=%d", m.screen, len(m.tasks))
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if cmd == nil {
 		t.Fatal("esc should quit")
 	}
@@ -420,8 +426,8 @@ func TestEmptyTodos(t *testing.T) {
 	key(t, m, "t")
 	key(t, m, "d")
 	key(t, m, "n")
-	if m.input != inputNone || !strings.Contains(m.View(), "No tasks match") {
-		t.Errorf("empty list should ignore edits:\n%s", m.View())
+	if m.input != inputNone || !strings.Contains(view(m), "No tasks match") {
+		t.Errorf("empty list should ignore edits:\n%s", view(m))
 	}
 }
 
@@ -429,9 +435,9 @@ func TestTodosExplain(t *testing.T) {
 	f := newFake()
 	m := start(t, f, StartInTodos(todo.Filter{}))
 	key(t, m, "e")
-	if m.screen != screenExplain || !strings.Contains(m.View(), "why #1 happens") ||
-		!strings.Contains(m.View(), "audit todo explain 1") || !strings.Contains(m.View(), "r ask again") {
-		t.Fatalf("explain screen:\n%s", m.View())
+	if m.screen != screenExplain || !strings.Contains(view(m), "why #1 happens") ||
+		!strings.Contains(view(m), "audit todo explain 1") || !strings.Contains(view(m), "r ask again") {
+		t.Fatalf("explain screen:\n%s", view(m))
 	}
 	key(t, m, "r")
 	if strings.Join(f.explains, ",") != "1:false,1:true" {
@@ -445,8 +451,8 @@ func TestTodosExplain(t *testing.T) {
 	f.failAI = true
 	key(t, m, "down")
 	key(t, m, "e")
-	if !strings.Contains(m.View(), "claude not found") || !strings.Contains(m.View(), "could not answer") {
-		t.Errorf("an AI failure shows:\n%s", m.View())
+	if !strings.Contains(view(m), "claude not found") || !strings.Contains(view(m), "could not answer") {
+		t.Errorf("an AI failure shows:\n%s", view(m))
 	}
 }
 
@@ -455,7 +461,7 @@ func TestTaskDetailScreen(t *testing.T) {
 	f.tasks[0].Details = []string{"/etc/ssh/sshd_config:12: PermitRootLogin yes", "/etc/ssh/sshd_config:40: PasswordAuthentication yes"}
 	m := start(t, f, StartInTodos(todo.Filter{}))
 	key(t, m, "enter")
-	v := m.View()
+	v := view(m)
 	if m.screen != screenTask || !strings.Contains(v, "audit todo show 1") || !strings.Contains(v, "edit sshd_config") ||
 		!strings.Contains(v, "/etc/ssh/sshd_config:40: PasswordAuthentication yes") || !strings.Contains(v, "2 file location(s)") {
 		t.Fatalf("detail screen:\n%s", v)
@@ -500,7 +506,7 @@ func TestCustomKeys(t *testing.T) {
 		t.Errorf("d is unbound: %v", f.setCalls)
 	}
 	key(t, m, "x")
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	drive(t, m, cmd)
 	if len(f.setCalls) != 2 || f.setCalls[0] != todo.Done || f.setCalls[1] != todo.Done {
 		t.Errorf("x and ctrl+x both mark done: %v", f.setCalls)
@@ -534,7 +540,7 @@ func TestScrollKeys(t *testing.T) {
 		t.Error("g goes to the top")
 	}
 	key(t, m, " ")
-	if m.report.YOffset == 0 {
+	if m.report.YOffset() == 0 {
 		t.Error("space pages down")
 	}
 	before := m.report.View()
@@ -568,14 +574,14 @@ func TestToggleDetails(t *testing.T) {
 
 func TestTaskListMarkersAndColumns(t *testing.T) {
 	m := start(t, newFake(), StartInTodos(todo.Filter{ShowClosed: true}))
-	v := m.View()
+	v := view(m)
 	for _, s := range []string{"PRIORITY", "● high", "◆ low", "▲ medium", "done", "fix sshd", "F fix"} {
 		if !strings.Contains(v, s) {
 			t.Errorf("task list missing %q:\n%s", s, v)
 		}
 	}
 	nerd := start(t, newFake(), StartInTodos(todo.Filter{}), WithGlyphs(render.NerdGlyphs))
-	if v := nerd.View(); !strings.Contains(v, render.NerdGlyphs.Icons["system"]+" system") ||
+	if v := view(nerd); !strings.Contains(v, render.NerdGlyphs.Icons["system"]+" system") ||
 		!strings.Contains(v, render.NerdGlyphs.Priority[todo.High]+" high") {
 		t.Errorf("nerd icons missing:\n%s", v)
 	}
@@ -594,12 +600,12 @@ func TestTaskListShowsSectionFirst(t *testing.T) {
 	if sel := m.selected(); sel == nil || sel.ID != 2 {
 		t.Errorf("cursor starts on the section's first task: %+v", sel)
 	}
-	if !strings.Contains(m.View(), "other commands") {
-		t.Errorf("divider missing:\n%s", m.View())
+	if !strings.Contains(view(m), "other commands") {
+		t.Errorf("divider missing:\n%s", view(m))
 	}
 	key(t, m, "c")
-	if strings.Contains(m.View(), "other commands") || taskIDs(m.tasks) != "1,4" {
-		t.Errorf("a command filter drops the section split: %s\n%s", taskIDs(m.tasks), m.View())
+	if strings.Contains(view(m), "other commands") || taskIDs(m.tasks) != "1,4" {
+		t.Errorf("a command filter drops the section split: %s\n%s", taskIDs(m.tasks), view(m))
 	}
 	key(t, m, "c")
 	key(t, m, "c")
@@ -615,7 +621,7 @@ func TestTaskListShowsSectionFirst(t *testing.T) {
 	key(t, m, "esc")
 	m.rows = nil
 	key(t, m, "t")
-	if ids := taskIDs(m.tasks); ids != "1,2,4" || strings.Contains(m.View(), "other commands") {
+	if ids := taskIDs(m.tasks); ids != "1,2,4" || strings.Contains(view(m), "other commands") {
 		t.Errorf("no section without a dashboard row: %s", ids)
 	}
 }
@@ -635,22 +641,22 @@ func TestTaskListScrolls(t *testing.T) {
 		f.tasks = append(f.tasks, todo.Todo{ID: int64(i), Command: "system", Title: fmt.Sprintf("task %02d", i), Priority: todo.Medium, Status: todo.Open})
 	}
 	m := start(t, f, StartInTodos(todo.Filter{}))
-	if strings.Contains(m.View(), "task 40") {
+	if strings.Contains(view(m), "task 40") {
 		t.Fatal("40 rows do not fit in 30 lines")
 	}
 	key(t, m, "G")
-	if sel := m.selected(); sel == nil || sel.ID != 40 || !strings.Contains(m.View(), "task 40") {
-		t.Errorf("G selects and shows the last task:\n%s", m.View())
+	if sel := m.selected(); sel == nil || sel.ID != 40 || !strings.Contains(view(m), "task 40") {
+		t.Errorf("G selects and shows the last task:\n%s", view(m))
 	}
 	key(t, m, "g")
-	if sel := m.selected(); sel.ID != 1 || !strings.Contains(m.View(), "task 01") {
+	if sel := m.selected(); sel.ID != 1 || !strings.Contains(view(m), "task 01") {
 		t.Errorf("g goes back to the top")
 	}
 	key(t, m, " ")
 	if sel := m.selected(); sel.ID == 1 {
 		t.Error("space pages down")
 	}
-	if lines := strings.Count(m.View(), "\n"); lines >= 30 {
+	if lines := strings.Count(view(m), "\n"); lines >= 30 {
 		t.Errorf("view is %d lines, taller than the window", lines)
 	}
 }
@@ -734,16 +740,16 @@ func TestRescanQuestion(t *testing.T) {
 	f.askFor = "system"
 	m := start(t, f)
 	key(t, m, "r")
-	if len(f.rescans) != 0 || !strings.Contains(m.View(), "Include more? [y/n, esc cancels]") {
-		t.Fatalf("waits for an answer: %v\n%s", f.rescans, m.View())
+	if len(f.rescans) != 0 || !strings.Contains(view(m), "Include more? [y/n, esc cancels]") {
+		t.Fatalf("waits for an answer: %v\n%s", f.rescans, view(m))
 	}
 	key(t, m, "j")
 	if len(f.rescans) != 0 || m.cursor != 0 {
 		t.Errorf("other keys wait: %v %d", f.rescans, m.cursor)
 	}
 	key(t, m, "esc")
-	if len(f.rescans) != 0 || len(f.answers) != 0 || strings.Contains(m.View(), "Include more?") {
-		t.Errorf("esc cancels: %v %v\n%s", f.rescans, f.answers, m.View())
+	if len(f.rescans) != 0 || len(f.answers) != 0 || strings.Contains(view(m), "Include more?") {
+		t.Errorf("esc cancels: %v %v\n%s", f.rescans, f.answers, view(m))
 	}
 	key(t, m, "r")
 	key(t, m, "n")
@@ -761,16 +767,16 @@ func TestRescanStaleSweepsInOrder(t *testing.T) {
 	f := newFake()
 	m := start(t, f)
 	key(t, m, "R")
-	if len(f.rescans) != 0 || !strings.Contains(m.View(), "every command is fresh") {
-		t.Fatalf("nothing stale: %v\n%s", f.rescans, m.View())
+	if len(f.rescans) != 0 || !strings.Contains(view(m), "every command is fresh") {
+		t.Fatalf("nothing stale: %v\n%s", f.rescans, view(m))
 	}
 	f.stale = []string{"environment", "packages", "system"}
 	key(t, m, "R")
 	if !reflect.DeepEqual(f.rescans, f.stale) {
 		t.Fatalf("rescans %v", f.rescans)
 	}
-	if m.busy != "" || m.sweep != nil || !strings.Contains(m.View(), "3 of 3 scanned; 9 task(s) updated") {
-		t.Errorf("want the sweep summary:\n%s", m.View())
+	if m.busy != "" || m.sweep != nil || !strings.Contains(view(m), "3 of 3 scanned; 9 task(s) updated") {
+		t.Errorf("want the sweep summary:\n%s", view(m))
 	}
 }
 
@@ -779,8 +785,8 @@ func TestRescanStaleAsksOnceAndReportsFailures(t *testing.T) {
 	f.stale, f.askFor, f.failScan = []string{"system", "packages", "environment"}, "packages", "system"
 	m := start(t, f)
 	key(t, m, "R")
-	if len(f.rescans) != 0 || !strings.Contains(m.View(), "Include more? [y/n, esc cancels]") {
-		t.Fatalf("asks before the sweep: %v\n%s", f.rescans, m.View())
+	if len(f.rescans) != 0 || !strings.Contains(view(m), "Include more? [y/n, esc cancels]") {
+		t.Fatalf("asks before the sweep: %v\n%s", f.rescans, view(m))
 	}
 	key(t, m, "esc")
 	if len(f.rescans) != 0 || m.askSweep != nil {
@@ -791,7 +797,7 @@ func TestRescanStaleAsksOnceAndReportsFailures(t *testing.T) {
 	if !reflect.DeepEqual(f.answers, []string{"packages=true"}) || !reflect.DeepEqual(f.rescans, f.stale) {
 		t.Fatalf("answers %v rescans %v", f.answers, f.rescans)
 	}
-	v := m.View()
+	v := view(m)
 	if !m.statusErr || !strings.Contains(v, "2 of 3 scanned; 6 task(s) updated; failed: system: boom") {
 		t.Errorf("a failure does not stop the sweep and is reported:\n%s", v)
 	}
@@ -802,7 +808,7 @@ func TestRescanStaleMarksQueuedRows(t *testing.T) {
 	m := start(t, f)
 	m.sweep = &sweep{queue: []string{"packages"}, total: 2}
 	m.busy = "environment"
-	lines := strings.Split(m.View(), "\n")
+	lines := strings.Split(view(m), "\n")
 	for _, l := range lines {
 		if strings.Contains(l, "packages") && strings.Contains(l, "never") && !strings.Contains(l, "·") {
 			t.Errorf("a queued row is marked: %q", l)
@@ -812,8 +818,8 @@ func TestRescanStaleMarksQueuedRows(t *testing.T) {
 		}
 	}
 	key(t, m, "R")
-	if !strings.Contains(m.View(), "wait for environment to finish") {
-		t.Errorf("a second sweep waits:\n%s", m.View())
+	if !strings.Contains(view(m), "wait for environment to finish") {
+		t.Errorf("a second sweep waits:\n%s", view(m))
 	}
 }
 
@@ -834,7 +840,7 @@ func TestPackagesScreen(t *testing.T) {
 	f.pkgs = pkgFixture()
 	m := start(t, f)
 	key(t, m, "p")
-	v := m.View()
+	v := view(m)
 	if m.screen != screenPackages || !strings.Contains(v, "2 outdated of 3") || !strings.Contains(v, "ruff") ||
 		!strings.Contains(v, "bat") || strings.Contains(v, "black") {
 		t.Fatalf("outdated packages, manager order:\n%s", v)
@@ -843,7 +849,7 @@ func TestPackagesScreen(t *testing.T) {
 		t.Errorf("cargo sorts before uv:\n%s", v)
 	}
 	key(t, m, "a")
-	if v := m.View(); !strings.Contains(v, "all 3") || !strings.Contains(v, "black") {
+	if v := view(m); !strings.Contains(v, "all 3") || !strings.Contains(v, "black") {
 		t.Errorf("a lists them all:\n%s", v)
 	}
 	key(t, m, "a")
@@ -856,7 +862,7 @@ func TestPackagesScreen(t *testing.T) {
 	// m marks and moves down; U then runs every marked package.
 	key(t, m, "m")
 	key(t, m, "m")
-	if v := m.View(); !strings.Contains(v, "2 marked") || !strings.Contains(v, "* cargo") {
+	if v := view(m); !strings.Contains(v, "2 marked") || !strings.Contains(v, "* cargo") {
 		t.Errorf("marked rows:\n%s", v)
 	}
 	key(t, m, "U")
@@ -880,7 +886,7 @@ func TestPackagesScreenEmpty(t *testing.T) {
 	f := newFake()
 	m := start(t, f)
 	key(t, m, "p")
-	if v := m.View(); !strings.Contains(v, "No saved packages run.") {
+	if v := view(m); !strings.Contains(v, "No saved packages run.") {
 		t.Errorf("never scanned:\n%s", v)
 	}
 	key(t, m, "U")
@@ -891,7 +897,7 @@ func TestPackagesScreenEmpty(t *testing.T) {
 	f.pkgs[0].Items = f.pkgs[0].Items[1:]
 	key(t, m, "esc")
 	key(t, m, "p")
-	if v := m.View(); !strings.Contains(v, "Every package is up to date.") {
+	if v := view(m); !strings.Contains(v, "Every package is up to date.") {
 		t.Errorf("all current:\n%s", v)
 	}
 }
@@ -906,7 +912,7 @@ func TestTasksNewFilter(t *testing.T) {
 		t.Fatalf("open tasks: %d", len(m.tasks))
 	}
 	key(t, m, "N")
-	if v := m.View(); len(m.tasks) != 1 || m.tasks[0].ID != 1 || !strings.Contains(v, "new in the last scan") {
+	if v := view(m); len(m.tasks) != 1 || m.tasks[0].ID != 1 || !strings.Contains(v, "new in the last scan") {
 		t.Errorf("only #1 is new:\n%s", v)
 	}
 	key(t, m, "N")
@@ -947,7 +953,7 @@ func TestRunAction(t *testing.T) {
 	key(t, m, "k")
 	key(t, m, "k")
 	key(t, m, "enter")
-	if v := m.View(); !strings.Contains(v, "a update") {
+	if v := view(m); !strings.Contains(v, "a update") {
 		t.Errorf("report hint:\n%s", v)
 	}
 	key(t, m, "a")
@@ -959,27 +965,54 @@ func TestRunAction(t *testing.T) {
 func TestFixesScreen(t *testing.T) {
 	f := newFake()
 	m := start(t, f)
-	if !strings.Contains(m.View(), "fixes") {
-		t.Errorf("the dashboard's help names the fixes log:\n%s", m.View())
+	if !strings.Contains(view(m), "fixes") {
+		t.Errorf("the dashboard's help names the fixes log:\n%s", view(m))
 	}
 	key(t, m, "L")
-	v := m.View()
+	v := view(m)
 	if !strings.Contains(v, "audit history runs fixes") || !strings.Contains(v, "system 3 at width 120") {
 		t.Fatalf("fixes screen:\n%s", v)
 	}
 	// A resize renders it again at the new width.
 	_, cmd := m.Update(tea.WindowSizeMsg{Width: 90, Height: 30})
 	drive(t, m, cmd)
-	if v := m.View(); !strings.Contains(v, "system 3 at width 90") {
+	if v := view(m); !strings.Contains(v, "system 3 at width 90") {
 		t.Errorf("after a resize:\n%s", v)
 	}
 	key(t, m, "esc")
-	if !strings.Contains(m.View(), "dashboard") {
-		t.Errorf("esc goes back to the dashboard:\n%s", m.View())
+	if !strings.Contains(view(m), "dashboard") {
+		t.Errorf("esc goes back to the dashboard:\n%s", view(m))
 	}
 	f.failAI = true
 	key(t, m, "L")
-	if v := m.View(); !strings.Contains(v, "store gone") {
+	if v := view(m); !strings.Contains(v, "store gone") {
 		t.Errorf("a failed load says why:\n%s", v)
+	}
+}
+
+func TestPasteGoesToTheField(t *testing.T) {
+	m := start(t, newFake(), StartInTodos(todo.Filter{}))
+	m.Update(tea.PasteMsg{Content: "ignored"})
+	if m.field.Value() != "" {
+		t.Errorf("a paste outside a field is dropped: %q", m.field.Value())
+	}
+	key(t, m, "/")
+	m.Update(tea.PasteMsg{Content: "no such task"})
+	if m.field.Value() != "no such task" || len(m.tasks) != 0 {
+		t.Errorf("a pasted search filters: %q, %d task(s)", m.field.Value(), len(m.tasks))
+	}
+}
+
+func TestSpaceBar(t *testing.T) {
+	m := start(t, newFake(), WithKeys(keys.Map{keys.PageDown: {" "}}))
+	space := tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	if !m.is(space, keys.PageDown) || !bkey.Matches(space, m.report.KeyMap.PageDown) {
+		t.Errorf("the space bar matches a binding of %q; bubbletea calls it %q", " ", space.String())
+	}
+}
+
+func TestViewIsFullScreen(t *testing.T) {
+	if v := start(t, newFake()).View(); !v.AltScreen || v.Content == "" {
+		t.Errorf("want content on the alternate screen: %+v", v)
 	}
 }

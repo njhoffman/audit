@@ -5,7 +5,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/njhoffman/audit/internal/render"
@@ -99,7 +100,7 @@ func (t *taskTable) selected() *todo.Todo {
 // view draws the header and the visible rows at width. The selected row is
 // one plain highlighted bar; the others are colored per cell.
 func (t *taskTable) view(width int, g render.Glyphs, home string) string {
-	p := render.NewProfile(io.Discard, lipgloss.ColorProfile(), 0)
+	p := render.NewProfile(io.Discard, colorprofile.TrueColor, 0)
 	titleW := max(10, width-idW-prioW-statusW-cmdW-4*gapW)
 	gap := strings.Repeat(" ", gapW)
 	var b strings.Builder

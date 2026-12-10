@@ -4,7 +4,7 @@ import (
 	"io"
 	"os"
 
-	clog "github.com/charmbracelet/log"
+	clog "charm.land/log/v2"
 )
 
 type Level int

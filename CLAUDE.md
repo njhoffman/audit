@@ -58,7 +58,7 @@ internal/fzf/           fzf interface: list lines, fzf arguments and binds calli
 internal/progress/      stderr progress bar / spinner
 internal/exec/          command runner with a Fake for tests
 internal/config/        viper loader, defaults and Template (kept in sync by a test); AUDIT_* env; XDG paths
-internal/log/           charmbracelet/log setup from the verbosity flags
+internal/log/           charm.land/log/v2 setup from the verbosity flags
 internal/version/       version, commit, date set by -ldflags
 tools/release/          `just release`: changelog-driven semver bump, commit, tag, push
 ```
@@ -67,7 +67,7 @@ A new scanning command implements `core.Scanner` (and `core.Owner` if it support
 
 ## Conventions
 
-- Logging: `github.com/charmbracelet/log`; never stdlib `log` or `fmt.Print*` for diagnostics.
+- Logging: `charm.land/log/v2`; never stdlib `log` or `fmt.Print*` for diagnostics.
 - Every flag has a long and a single-letter short form (enforced by `TestEveryFlagHasShortForm`).
 - Output options (`--report`, `--list`, `--summary`, `--json`) never scan unless `--rescan` is given.
 - Never persist raw shell xtrace output; it echoes variable values. Keep file paths only.

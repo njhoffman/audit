@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/njhoffman/audit/internal/files"
 	"github.com/njhoffman/audit/internal/finding"
@@ -126,14 +126,14 @@ func TestRepoStateAndShortHome(t *testing.T) {
 
 func TestNewProfileAndStyles(t *testing.T) {
 	var b bytes.Buffer
-	p := NewProfile(&b, termenv.Ascii, 40)
+	p := NewProfile(&b, colorprofile.NoTTY, 40)
 	if p.Width != 40 || p.Now == nil {
 		t.Errorf("profile printer %+v", p)
 	}
-	if got := p.PriorityStyle(todo.High).Render("x"); got != "x" {
-		t.Errorf("ascii has no color: %q", got)
+	if got := plain(p.PriorityStyle(todo.High).Render("x")); got != "x" {
+		t.Errorf("unexpected text: %q", got)
 	}
-	if got := p.StatusStyle(todo.Done).Render("y"); got != "y" {
-		t.Errorf("ascii has no color: %q", got)
+	if got := plain(p.StatusStyle(todo.Done).Render("y")); got != "y" {
+		t.Errorf("unexpected text: %q", got)
 	}
 }

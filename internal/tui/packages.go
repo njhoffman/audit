@@ -6,8 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/njhoffman/audit/internal/keys"
@@ -107,7 +108,7 @@ func (m *Model) updateTargets() []string {
 	return out
 }
 
-func (m *Model) packagesKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) packagesKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	p := &m.pkg
 	switch {
 	case m.is(k, keys.Down):
@@ -175,7 +176,7 @@ func (m *Model) packagesView() string {
 	if len(p.rows) == 0 {
 		return "\n  Every package is up to date." + m.press(keys.ToggleAll, "list them all")
 	}
-	pr := render.NewProfile(io.Discard, lipgloss.ColorProfile(), 0)
+	pr := render.NewProfile(io.Discard, colorprofile.TrueColor, 0)
 	now := m.now()
 	type cells struct{ mark, manager, name, version, latest, gap, released string }
 	lines := make([]cells, len(p.rows))

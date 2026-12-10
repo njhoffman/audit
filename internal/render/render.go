@@ -5,12 +5,13 @@ package render
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/todo"
@@ -18,8 +19,8 @@ import (
 
 // Printer renders to one writer with one color profile.
 type Printer struct {
-	w io.Writer
-	r *lipgloss.Renderer
+	w       io.Writer
+	profile colorprofile.Profile
 	// Width is the terminal width used for wrapping and truncation; 0 means
 	// unlimited (output is not a terminal).
 	Width int
@@ -43,25 +44,37 @@ type Printer struct {
 // New returns a Printer on w. Colors follow the terminal unless noColor is
 // set; output that is not a terminal is never colored.
 func New(w io.Writer, noColor bool, width int) *Printer {
-	r := lipgloss.NewRenderer(w)
-	if noColor {
-		r.SetColorProfile(termenv.Ascii)
+	profile := colorprofile.NoTTY
+	if !noColor {
+		profile = DetectProfile(w)
 	}
-	return &Printer{w: w, r: r, Width: width, Now: time.Now}
+	return NewProfile(w, profile, width)
+}
+
+// DetectProfile is the color profile for output on w. Anything without
+// color (not a terminal, or NO_COLOR) is NoTTY, so it gets no escape codes
+// at all rather than bold and underline.
+func DetectProfile(w io.Writer) colorprofile.Profile {
+	profile := colorprofile.Detect(w, os.Environ())
+	if profile <= colorprofile.ASCII || os.Getenv("NO_COLOR") != "" {
+		return colorprofile.NoTTY
+	}
+	return profile
 }
 
 // NewProfile returns a Printer on w that always uses the given color
-// profile, for rendering into a buffer that ends up on a terminal.
-func NewProfile(w io.Writer, profile termenv.Profile, width int) *Printer {
-	r := lipgloss.NewRenderer(w)
-	r.SetColorProfile(profile)
-	return &Printer{w: w, r: r, Width: width, Now: time.Now}
+// profile, for rendering into a buffer that ends up on a terminal. Styles
+// render in full color; what is printed is reduced to the profile as it is
+// written. Strings the Printer returns instead are not reduced: Bubble Tea
+// does that for the dashboard.
+func NewProfile(w io.Writer, profile colorprofile.Profile, width int) *Printer {
+	return &Printer{w: &colorprofile.Writer{Forward: w, Profile: profile}, profile: profile, Width: width, Now: time.Now}
 }
 
 func (p *Printer) printf(format string, a ...any) { _, _ = fmt.Fprintf(p.w, format, a...) }
 func (p *Printer) println(s string)               { _, _ = fmt.Fprintln(p.w, s) }
 
-func (p *Printer) style() lipgloss.Style { return p.r.NewStyle() }
+func (p *Printer) style() lipgloss.Style { return lipgloss.NewStyle() }
 
 func (p *Printer) fg(c string) lipgloss.Style { return p.style().Foreground(lipgloss.Color(c)) }
 
@@ -281,13 +294,14 @@ func (p *Printer) table(cols []column, rows [][]string, style func(row, col int)
 	}
 	line := func(cells []string, st func(col int) lipgloss.Style) string {
 		var b strings.Builder
-		for i := range cols {
-			cell := ""
-			if i < len(cells) {
-				cell = cells[i]
-			}
-			cell = truncate(cell, widths[i])
-			if i < len(cols)-1 {
+		// Padding after the last cell would be styled trailing spaces.
+		last := min(len(cells), len(cols)) - 1
+		for last > 0 && cells[last] == "" {
+			last--
+		}
+		for i := 0; i <= last; i++ {
+			cell := truncate(cells[i], widths[i])
+			if i < last {
 				cell = padRight(cell, widths[i]+gap)
 			}
 			b.WriteString(st(i).Render(cell))

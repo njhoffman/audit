@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	clog "github.com/charmbracelet/log"
+	clog "charm.land/log/v2"
 	"github.com/spf13/pflag"
 	"golang.org/x/term"
 

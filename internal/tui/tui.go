@@ -17,13 +17,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/cursor"
-	bkey "github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	bkey "charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/njhoffman/audit/internal/keys"
@@ -200,6 +200,7 @@ type Model struct {
 	// scroll position, as a fraction, once the toggled report arrives.
 	expanded   bool
 	keepScroll float64
+	noColor    bool
 }
 
 // Option configures a Model.
@@ -225,6 +226,9 @@ func WithDescriptions(d map[string]string) Option { return func(m *Model) { m.de
 // WithGlyphs sets the markers and icons (render.UnicodeGlyphs by default).
 func WithGlyphs(g render.Glyphs) Option { return func(m *Model) { m.glyphs = g } }
 
+// WithoutColor draws without color.
+func WithoutColor() Option { return func(m *Model) { m.noColor = true } }
+
 // WithHome shows paths under home as ~/...
 func WithHome(home string) Option { return func(m *Model) { m.home = home } }
 
@@ -240,7 +244,11 @@ func New(ctx context.Context, b Backend, opts ...Option) *Model {
 		spinner: spinner.New(spinner.WithSpinner(spinner.Dot))}
 	m.field = textinput.New()
 	m.field.CharLimit = 500
-	m.field.Cursor.SetMode(cursor.CursorStatic)
+	st := m.field.Styles()
+	st.Focused, st.Blurred = textinput.StyleState{}, textinput.StyleState{}
+	st.Cursor.Blink = false
+	m.field.SetStyles(st)
+	m.report = viewport.New()
 	for _, o := range opts {
 		o(m)
 	}
@@ -261,18 +269,36 @@ func (m *Model) binding(action string) bkey.Binding {
 	if len(ks) == 0 {
 		return bkey.NewBinding(bkey.WithDisabled())
 	}
+	ks = slices.Clone(ks)
+	for i, k := range ks {
+		if k == " " {
+			ks[i] = "space" // what the viewport calls it
+		}
+	}
 	return bkey.NewBinding(bkey.WithKeys(ks...))
 }
 
+// keyName is k as key bindings spell it: the space bar is " ".
+func keyName(k tea.KeyPressMsg) string {
+	if s := k.String(); s != "space" {
+		return s
+	}
+	return " "
+}
+
 // is reports whether k is bound to action.
-func (m *Model) is(k tea.KeyMsg, action string) bool {
-	return slices.Contains(m.keys[action], k.String())
+func (m *Model) is(k tea.KeyPressMsg, action string) bool {
+	return slices.Contains(m.keys[action], keyName(k))
 }
 
 // Run starts the program on the terminal.
 func Run(ctx context.Context, b Backend, opts ...Option) error {
-	p := tea.NewProgram(New(ctx, b, opts...), tea.WithAltScreen(), tea.WithContext(ctx))
-	_, err := p.Run()
+	m := New(ctx, b, opts...)
+	po := []tea.ProgramOption{tea.WithContext(ctx)}
+	if m.noColor {
+		po = append(po, tea.WithColorProfile(colorprofile.ASCII))
+	}
+	_, err := tea.NewProgram(m, po...).Run()
 	return err
 }
 
@@ -380,7 +406,7 @@ func (m *Model) requestRescan(command string) (tea.Model, tea.Cmd) {
 }
 
 // rescanKey answers the pending rescan question; other keys wait for one.
-func (m *Model) rescanKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) rescanKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	command, sweep := m.askRescan, m.askSweep
 	switch k.String() {
 	case "y", "Y", "n", "N":
@@ -525,7 +551,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.report.SetContent(msg.text)
 		}
 		if m.keepScroll >= 0 {
-			m.report.SetYOffset(int(m.keepScroll * float64(max(0, m.report.TotalLineCount()-m.report.Height))))
+			m.report.SetYOffset(int(m.keepScroll * float64(max(0, m.report.TotalLineCount()-m.report.Height()))))
 			m.keepScroll = -1
 		}
 		m.reportLoaded = true
@@ -647,13 +673,18 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.rescan("packages")
 		}
 		return m, m.loadPackages()
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.key(msg)
+	case tea.PasteMsg:
+		if m.input == inputNone || m.askRescan != "" {
+			return m, nil
+		}
+		return m, m.edited(msg)
 	}
 	return m, nil
 }
 
-func (m *Model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if k.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
@@ -732,7 +763,7 @@ func (m *Model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // scroll passes k to the viewport, which has no keys of its own for the top
 // and bottom.
-func (m *Model) scroll(k tea.KeyMsg) tea.Cmd {
+func (m *Model) scroll(k tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case m.is(k, keys.Top):
 		m.report.GotoTop()
@@ -746,7 +777,7 @@ func (m *Model) scroll(k tea.KeyMsg) tea.Cmd {
 	return cmd
 }
 
-func (m *Model) dashboardKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) dashboardKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case m.is(k, keys.Up):
 		if m.cursor > 0 {
@@ -791,7 +822,7 @@ func (m *Model) dashboardKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) reportKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) reportKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case m.is(k, keys.Rescan):
 		if m.busy == "" {
@@ -814,7 +845,7 @@ var statusActions = []struct {
 	status todo.Status
 }{{keys.StatusOpen, todo.Open}, {keys.StatusDoing, todo.InProgress}, {keys.StatusDone, todo.Done}, {keys.StatusWontDo, todo.WontDo}}
 
-func (m *Model) todosKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) todosKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	sel := m.selected()
 	for _, sa := range statusActions {
 		if !m.is(k, sa.action) {
@@ -882,7 +913,7 @@ func (m *Model) todosKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 // moveTasks moves the task list's cursor for the movement keys.
-func (m *Model) moveTasks(k tea.KeyMsg) tea.Cmd {
+func (m *Model) moveTasks(k tea.KeyPressMsg) tea.Cmd {
 	half := max(1, m.table.height/2)
 	switch {
 	case m.is(k, keys.Up):
@@ -930,7 +961,7 @@ func (m *Model) nextCommand(cur string) string {
 	return ""
 }
 
-func (m *Model) inputKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) inputKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch k.String() {
 	case "esc":
 		if m.input == inputSearch {
@@ -954,13 +985,19 @@ func (m *Model) inputKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return taskMsg{t, err}
 		}
 	}
+	return m, m.edited(k)
+}
+
+// edited passes a key or paste to the text field; a search filters as it
+// changes.
+func (m *Model) edited(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
-	m.field, cmd = m.field.Update(k)
+	m.field, cmd = m.field.Update(msg)
 	if m.input == inputSearch {
 		m.filter.Search = strings.TrimSpace(m.field.Value())
 		m.applyFilter()
 	}
-	return m, cmd
+	return cmd
 }
 
 func (m *Model) selected() *todo.Todo { return m.table.selected() }
@@ -991,13 +1028,14 @@ const chrome = 4
 
 func (m *Model) layout() {
 	body := max(3, m.height-chrome)
-	m.report.Width, m.report.Height = m.width, body
+	m.report.SetWidth(m.width)
+	m.report.SetHeight(body)
 	// The table's header takes two lines and the detail pane under it three.
 	m.table.setHeight(body - 5)
 	// The packages table has its header line under the title.
 	m.pkg.height = max(1, body-2)
 	m.pkg.follow()
-	m.field.Width = max(10, m.width-20)
+	m.field.SetWidth(max(10, m.width-20))
 }
 
 var (
@@ -1010,8 +1048,14 @@ var (
 	cursorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("0")).Background(lipgloss.Color("12"))
 )
 
-// View draws the current screen.
-func (m *Model) View() string {
+// View draws the current screen over the whole terminal.
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.view())
+	v.AltScreen = true
+	return v
+}
+
+func (m *Model) view() string {
 	var b strings.Builder
 	switch m.screen {
 	case screenDashboard:
@@ -1054,7 +1098,7 @@ func (m *Model) dashboardView() string {
 		return faintStyle.Render("  loading...")
 	}
 	now := m.now()
-	p := render.NewProfile(io.Discard, lipgloss.ColorProfile(), 0)
+	p := render.NewProfile(io.Discard, colorprofile.TrueColor, 0)
 	p.Glyphs = m.glyphs
 	cc := render.NewCountColumns(m.rows)
 	type line struct{ name, last, age, findings, tasks string }
