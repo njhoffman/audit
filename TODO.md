@@ -7,15 +7,17 @@ Every open item carries a priority, `(p1)` (high), `(p2)` (normal) or `(p3)` (lo
 `(due YYYY-MM-DD)` adds a date and an OVERDUE flag. `~/.shell/scripts/todo-status`,
 `/todo` and `/todo-pop` (sorted by urgency) read both.
 
-Refreshed 2026-12-10 against 0.72.0. Checked items may be
+Refreshed 2026-12-10 against 0.74.0. Checked items may be
 implemented but not released yet. Issues below are based on source review;
 suggestions describe proposed behavior rather than existing guarantees.
 
 Reviewed: 2026-12-10
 
-## 11. Tips
+## Completed
 
-- [ ] **Proactive tips, not tied to a problem.** (p3) [feature] (added 2026-10-21) Advice on performance,
+### Tips (completed 2026-12-10)
+
+- [x] **Proactive tips, not tied to a problem.** (p3) [feature] (added 2026-10-21) (done 2026-12-10 17:46) Advice on performance,
   organization and good practice found while scanning (a slow startup file
   that could be lazy-loaded, aliases scattered over many files, a cache
   directory worth moving, a config that could use a newer option), as their
@@ -24,11 +26,10 @@ Reviewed: 2026-12-10
   shown in their own report section. Suggestions today (`Kind ==
   Suggestion`) still answer a detected issue; tips need no issue.
 
-Decisions to make: whether tips become tasks at all or only show in reports;
-whether they come from static checks, the AI review, or both; how to keep
-them from being noise (one per check, dismissable like ignore rules).
+Decided: tips show only in reports and make no tasks; they come from static checks, one finding each, and an
+ignore rule dismisses one.
 
-## 13. Data safety
+### Data safety (completed 2026-12-10)
 
 - [x] **files clean deletes build directories still in use.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   "Idle" is the mtime of the build directory itself (internal/files/walk.go `dir`), which
@@ -76,13 +77,13 @@ them from being noise (one per check, dismissable like ignore rules).
   (`packages -M apt -r`, `system -O logs -r`) delete the last full one, and the dashboard,
   `-l`, configs and the export act as if the command never ran. Keep the newest N per
   command and scope.
-- [ ] **history sync mixes hosts and checks only counts.** (p3) [bug] (added 2026-12-10)
+- [x] **history sync mixes hosts and checks only counts.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 17:46)
   internal/history/sync.go reads every host's histdb entries into this machine's file, and
   refuses only when histdb has fewer entries than the file, so entries missing from histdb
   can be dropped (a backup is kept). Filter by host and refuse on entries missing. Priority
   2 if histdb is merged between minerva and charon.
 
-## 14. Wrong or noisy findings
+### Wrong or noisy findings (completed 2026-12-10)
 
 - [x] **The firewall check calls a disabled ufw active.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   internal/scan/security/security.go trusts `systemctl is-active ufw`, which says active for
@@ -125,16 +126,16 @@ them from being noise (one per check, dismissable like ignore rules).
   registry.unmaintained makes 79 of the 257 open tasks, and shell.unloaded 20 more. Group
   each into one task (finding.Group Rollup), and don't call a package unmaintained when its
   repository had recent pushes.
-- [ ] **System package gaps are mislabeled.** (p3) [bug] (added 2026-12-10)
+- [x] **System package gaps are mislabeled.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 17:46)
   Chrome 158 -> 159 shows "(major)" although system packages are kept out of major updates
   on purpose, and Debian epochs (1:2.0) are not parsed, so `LocalGap`
   (internal/packages/version.go) can call a major jump a patch. Strip the epoch, and show
   system packages without a level.
-- [ ] **Retry registry lookups that are rate limited.** (p3) [feature] (added 2026-12-10)
+- [x] **Retry registry lookups that are rate limited.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 17:46)
   internal/registry has no handling of 429 or 5xx: a failed lookup keeps the old data until
   packages.registry.max_age (24 h). Retry with backoff, honoring Retry-After.
 
-## 15. Dashboard and prompts
+### Dashboard and prompts (completed 2026-12-10)
 
 - [x] **The dashboard cuts off its help and questions on short terminals.** (p1) [bug] (added 2026-12-10) (done 2026-12-10 17:20)
   Since 0.71.0 (bubbletea 2) a screen taller than the terminal loses its bottom instead of
@@ -175,14 +176,14 @@ them from being noise (one per check, dismissable like ignore rules).
   are, so one holding terminal escape codes could set the clipboard or title or hide text; a
   newline in a title also breaks list rows. Strip control characters from findings, tasks
   and registry data in one place in internal/render.
-- [ ] **A key help overlay.** (p3) [feature] (added 2026-12-10)
+- [x] **A key help overlay.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 17:46)
   `?` opens every key of the current screen, from keys.Actions: at 80 columns the one-line
   help is cut, and the task list's last keys never show.
-- [ ] **Show AI usage in the summary, fzf and export too.** (p3) [feature] (added 2026-12-10)
+- [x] **Show AI usage in the summary, fzf and export too.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 17:46)
   The usage line added in 0.72.0 is on the dashboard and before AI commands only; `audit
   -s`, the fzf interface and the JSON export (for desktop widgets) lack it.
 
-## 16. AI, commands and docs
+### AI, commands and docs (completed 2026-12-10)
 
 - [x] **ai.review_daily_usd misses spending.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 17:35)
   Codex reports no cost, so the cap never stops it; `--ai-refresh` overwrites the earlier
@@ -197,24 +198,22 @@ them from being noise (one per check, dismissable like ignore rules).
   The scan stores allocated sizes and `dupMismatch` (internal/files/clean.go) compares them
   with the real length, so only files whose length is a multiple of 4096 pass. Compare like
   with like, ignore hard links, and test a scan followed by its plan.
-- [ ] **Flags and settings accepted but ignored.** (p3) [bug] (added 2026-12-10)
+- [x] **Flags and settings accepted but ignored.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 17:46)
   `-j` with `-m` or `-k` prints every finding; `audit todo -N -F` drops `-N`; `-L` without
   an AI flag does nothing; a misspelled `ai.analysis_level` becomes standard; `ai.timeout:
   0` means 30 s; `tui.keys` takes `space` but only a literal space works. Honor or refuse
   each.
-- [ ] **audit schedule doesn't notice an outdated unit.** (p3) [feature] (added 2026-12-10)
+- [x] **audit schedule doesn't notice an outdated unit.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 17:46)
   The installed audit.service still lists eight commands, without backups and containers.
   `audit schedule status` could compare the unit with the config and say to reinstall.
-- [ ] **Docs that disagree with the code.** (p3) [docs] (added 2026-12-10)
+- [x] **Docs that disagree with the code.** (p3) [docs] (added 2026-12-10) (done 2026-12-10 17:46)
   The HTML report says `audit todo <id> --status done` (it is `audit todo set <id> done`);
   README and the man page say prompts never carry raw logs, but log findings include a
   sample line; the man page's list of AI features leaves out `scripts describe` and
   `ai.review_on_scan`.
-- [ ] **Pin the release workflow's actions.** (p3) [chore] (added 2026-12-10)
+- [x] **Pin the release workflow's actions.** (p3) [chore] (added 2026-12-10) (done 2026-12-10 17:46)
   release.yml runs third-party actions by tag with `contents: write`. Pin them to commit
   SHAs, and update both workflows' versions together.
-
-## Completed
 
 ### AI review and fix workflow (completed 2026-12-10)
 

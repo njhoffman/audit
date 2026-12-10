@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tips: advice that answers no problem, in its own report section, not counted and without tasks. The first ones: startup lines that could load lazily, aliases scattered over many files, git options worth setting, and large caches on a nearly full disk. Ignore a tip like any finding (`tip.git_options`).
+- `?` in the dashboard lists every key of the current screen (`tui.keys.help`).
+- AI usage shows in `audit -s`, in the fzf command list and as `ai_usage` in the exported `summary.json`.
+- `audit schedule` says when the installed timer differs from the settings.
+- Registry lookups that are rate limited or fail with a server error are retried, honoring Retry-After.
+- `history sync -a` uses every machine's histdb entries.
+
+### Changed
+
+- `history sync` uses only this machine's histdb entries, and refuses when histdb lacks any command the file has, not only when it has fewer entries.
+- Updates of apt, snap and flatpak packages no longer show as patch, minor or major.
+- `ai.analysis_level` and `--level` refuse unknown levels, `--level` needs `--ai`, and `ai.timeout` must be more than 0.
+
+### Fixed
+
+- `--json` honors `--min-severity` and `--check`; `audit todo -N -F` keeps `-N`; `space` works in `tui.keys`.
+- The HTML report names the right command for closing a task, and the docs no longer say prompts never quote a log line.
+
 ## [0.74.0] - 2026-12-10
 
 ### Added

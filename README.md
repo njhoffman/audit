@@ -33,7 +33,7 @@ Scans are saved in a SQLite database. Viewing a command again shows the saved re
 | `audit todo` | the tasks scans create, plus tasks added by hand; `todo explain ID` asks the AI about one, `todo fix ID` has it fix one |
 | `audit analyze` | AI review across every command's saved results, open tasks and failed updates; `-t` files AI suggestions as tasks |
 | `audit history` | shell history: large multiline entries and configured literal substring matches; histdb total, host and session statistics in the history summary; repeated commands are retained without issues |
-| `audit history sync` | rebuild a zsh history file from histdb, preserving its timestamps and durations and keeping a private backup; refuses when histdb has fewer entries than the file unless `-F`; `-f` names the file |
+| `audit history sync` | rebuild a zsh history file from histdb, preserving its timestamps and durations and keeping a private backup; takes this machine's entries (`-a`: every machine's); refuses when histdb lacks commands the file has unless `-F`; `-f` names the file |
 | `audit history prune` | preview and remove duplicates or selected unwanted entries, preserving whole records and keeping private backups; `-O patterns,multiline` selects other checks |
 | `audit history runs` | saved audit runs (formerly `audit history`) |
 | `audit config` | the effective configuration; `--init` rewrites the default file |
@@ -109,11 +109,11 @@ A bare `audit <command>` reuses saved results younger than the warn threshold (d
 
 ### Tasks
 
-Errors and criticals become high-priority tasks, warnings medium, notices low, and suggestions suggestion. Informational findings of one check are rolled into a single low-priority task, and shellcheck and parse errors become one task per check and priority (for example "Fix shellcheck errors in 20 shell files") listing every file and line. Rescans keep tasks in sync: new findings add tasks, findings that disappear resolve theirs, and statuses you set (in progress, done, won't do) are kept. A scan limited with `--only`/`--manager` only resolves tasks for the parts it scanned.
+Tips (advice such as a git option worth setting) have their own report section, are not counted and make no tasks; `ignore` silences them. Errors and criticals become high-priority tasks, warnings medium, notices low, and suggestions suggestion. Informational findings of one check are rolled into a single low-priority task, and shellcheck and parse errors become one task per check and priority (for example "Fix shellcheck errors in 20 shell files") listing every file and line. Rescans keep tasks in sync: new findings add tasks, findings that disappear resolve theirs, and statuses you set (in progress, done, won't do) are kept. A scan limited with `--only`/`--manager` only resolves tasks for the parts it scanned.
 
 ### AI review
 
-AI features go through a local CLI picked by `ai.provider` (or `-I/--ai-provider` per run): `claude` in print mode with tools disabled and no session persistence, or `codex exec` in its read-only sandbox, ephemeral, from an empty temp directory. Prompts carry findings, stats and task titles, not raw logs, hostnames or timestamps. Responses are cached by a hash of the provider, model and prompt, so asking again about an unchanged result set is free; `--ai-refresh` asks again. `--level` picks brief, standard or deep.
+AI features go through a local CLI picked by `ai.provider` (or `-I/--ai-provider` per run): `claude` in print mode with tools disabled and no session persistence, or `codex exec` in its read-only sandbox, ephemeral, from an empty temp directory. Prompts carry findings (which can quote a sample log line), stats and task titles, not whole logs. Responses are cached by a hash of the provider, model and prompt, so asking again about an unchanged result set is free; `--ai-refresh` asks again. `--level` picks brief, standard or deep.
 
 - `--ai` on any scan: a review of that run.
 - `audit analyze`: one review across all commands (shared root causes, the errors that matter, a fix order). `-t` asks for structured suggestions instead and files them as tasks with source `ai`; later runs keep repeated suggestions, add new ones and resolve dropped ones, but never override a status you set, and scans leave them alone.
