@@ -21,9 +21,13 @@ type SyncPlan struct {
 	// HistDB counts histdb's entries, File the file's current ones.
 	HistDB int `json:"histdb"`
 	File   int `json:"file"`
+	// Host is the machine whose histdb entries are used, "" for every one.
+	Host string `json:"host,omitempty"`
+	// Missing counts the file's distinct commands histdb does not hold.
+	Missing int `json:"missing"`
 	// Refusal says why the plan must not be applied without force ("" when
-	// it may): histdb is empty, or holds fewer entries than the file, so
-	// replacing the file would drop commands histdb never recorded.
+	// it may): histdb is empty, lacks some of the file's commands, or holds
+	// fewer entries than the file, so replacing it would drop some.
 	Refusal     string `json:"refusal,omitempty"`
 	original    []byte
 	replacement []byte
@@ -31,10 +35,11 @@ type SyncPlan struct {
 }
 
 // PlanSync reads the zsh history at path and histdb at dbPath and builds the
-// replacement: one extended-history record per histdb entry, with its start
+// replacement: one extended-history record per histdb entry of host ("" for
+// every machine's: a histdb can be merged across several), with its start
 // time and duration, metafied as zsh writes its history.
-func PlanSync(ctx context.Context, dbPath, path string) (SyncPlan, error) {
-	p := SyncPlan{Path: path}
+func PlanSync(ctx context.Context, dbPath, path, host string) (SyncPlan, error) {
+	p := SyncPlan{Path: path, Host: host}
 	if dbPath == "" {
 		return p, errors.New("shell_history.histdb is not set")
 	}
@@ -55,7 +60,12 @@ func PlanSync(ctx context.Context, dbPath, path string) (SyncPlan, error) {
 		return p, err
 	}
 	p.info, p.original = info, body
-	p.File = len(parse(string(body), "zsh"))
+	entries := parse(string(body), "zsh")
+	p.File = len(entries)
+	missing := map[string]bool{}
+	for _, e := range entries {
+		missing[blanks(e.text)] = true
+	}
 
 	if _, err := os.Stat(dbPath); err != nil {
 		return p, fmt.Errorf("histdb %s: %w", dbPath, err)
@@ -65,7 +75,8 @@ func PlanSync(ctx context.Context, dbPath, path string) (SyncPlan, error) {
 		return p, err
 	}
 	defer func() { _ = db.Close() }()
-	rows, err := db.QueryContext(ctx, `SELECT h.start_time, coalesce(h.duration,0), c.argv FROM history h JOIN commands c ON c.id=h.command_id ORDER BY h.start_time, h.id`)
+	rows, err := db.QueryContext(ctx, `SELECT h.start_time, coalesce(h.duration,0), c.argv FROM history h JOIN commands c ON c.id=h.command_id
+		LEFT JOIN places p ON p.id=h.place_id WHERE ?1='' OR p.host=?1 ORDER BY h.start_time, h.id`, host)
 	if err != nil {
 		return p, fmt.Errorf("read histdb: %w", err)
 	}
@@ -80,6 +91,7 @@ func PlanSync(ctx context.Context, dbPath, path string) (SyncPlan, error) {
 		if !utf8.ValidString(command) {
 			return p, errors.New("histdb contains invalid UTF-8 command data")
 		}
+		delete(missing, blanks(command))
 		command = strings.ReplaceAll(metafy(command), "\n", "\\\n")
 		fmt.Fprintf(&out, ": %d:%d;%s\n", started, duration, command)
 		p.HistDB++
@@ -88,9 +100,14 @@ func PlanSync(ctx context.Context, dbPath, path string) (SyncPlan, error) {
 		return p, err
 	}
 	p.replacement = []byte(out.String())
+	p.Missing = len(missing)
 	switch {
+	case p.HistDB == 0 && host != "":
+		p.Refusal = fmt.Sprintf("histdb has no entries of %s; replacing the file would empty it (--all-hosts takes every machine's)", host)
 	case p.HistDB == 0:
 		p.Refusal = "histdb has no entries; replacing the file would empty it"
+	case p.Missing > 0:
+		p.Refusal = fmt.Sprintf("histdb lacks commands the file has; replacing it would drop the %d distinct ones missing (pass --force to accept that)", p.Missing)
 	case p.HistDB < p.File:
 		p.Refusal = fmt.Sprintf("histdb has %d entries and the file %d; replacing it would drop the %d histdb never recorded (pass --force to accept that)",
 			p.HistDB, p.File, p.File-p.HistDB)

@@ -35,16 +35,18 @@ No history is changed. Use audit history runs to list saved audit runs.`,
 }
 
 func newHistorySyncCmd(a *app) *cobra.Command {
-	var yes, force bool
+	var yes, force, allHosts bool
 	var file string
 	c := &cobra.Command{Use: "sync", Short: "Rebuild a zsh history file from histdb", Args: cobra.NoArgs,
 		Long: `Rebuild a zsh history file from histdb, keeping histdb's timestamps and
 durations, metafied as zsh writes its own history. The target is --file, or
 the first configured shell_history.files entry that reads as zsh history.
 
-It refuses when histdb is empty, and when histdb holds fewer entries than the
-file (histdb only knows the commands since it was installed, so replacing
-the file would drop the rest) unless --force is given. The file is replaced
+Only this machine's histdb entries are used, as a histdb can be merged
+across several; --all-hosts takes them all. It refuses when there are none,
+and when histdb lacks commands the file has or holds fewer entries (histdb
+only knows the commands since it was installed, so replacing the file would
+drop the rest) unless --force is given. The file is replaced
 after confirmation (or --yes) under the same locks and checks as history
 prune, after a private backup beside it whose path is printed.`,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -75,11 +77,19 @@ prune, after a private backup beside it whose path is printed.`,
 			if target == "" {
 				return errors.New("no zsh history among shell_history.files; name one with --file")
 			}
-			plan, err := history.PlanSync(c.Context(), o.HistDB, target)
+			host := ""
+			if !allHosts {
+				host = core.HistDBHost(o)
+			}
+			plan, err := history.PlanSync(c.Context(), o.HistDB, target, host)
 			if err != nil {
 				return err
 			}
-			say(a.out, "histdb has %d entries; %s has %d.\n", plan.HistDB, target, plan.File)
+			from := ""
+			if host != "" {
+				from = " of " + host
+			}
+			say(a.out, "histdb has %d entries%s; %s has %d.\n", plan.HistDB, from, target, plan.File)
 			if plan.HistDB == 0 || (plan.Refusal != "" && !force) {
 				return errors.New(plan.Refusal)
 			}
@@ -105,7 +115,8 @@ prune, after a private backup beside it whose path is printed.`,
 			return err
 		}}
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "replace without asking; keep a private backup")
-	c.Flags().BoolVarP(&force, "force", "F", false, "replace even when histdb has fewer entries than the file")
+	c.Flags().BoolVarP(&force, "force", "F", false, "replace even when that drops entries histdb does not have")
+	c.Flags().BoolVarP(&allHosts, "all-hosts", "a", false, "use every machine's histdb entries, not only this one's")
 	c.Flags().StringVarP(&file, "file", "f", "", "the zsh history file to rebuild (default: the first zsh file in shell_history.files)")
 	return c
 }

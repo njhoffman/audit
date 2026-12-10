@@ -222,10 +222,14 @@ func TestHistorySyncRefusesAndForces(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := runArgs(t, "history", "sync", "-y")
+	if r.e == nil || !strings.Contains(r.e.Error(), "--all-hosts") {
+		t.Fatalf("another machine's entries are not used: %v\n%s", r.e, r.out)
+	}
+	r = runArgs(t, "history", "sync", "-y", "-a")
 	if r.e == nil || !strings.Contains(r.e.Error(), "--force") || !strings.Contains(r.out, "histdb has 1 entries; "+path+" has 2") {
 		t.Fatalf("fewer histdb entries are refused: %v\n%s", r.e, r.out)
 	}
-	r = runArgs(t, "history", "sync", "-y", "-F")
+	r = runArgs(t, "history", "sync", "-y", "-F", "-a")
 	if r.e != nil || !strings.Contains(r.out, "the previous file is in ") {
 		t.Fatalf("forced: %v\n%s", r.e, r.out)
 	}

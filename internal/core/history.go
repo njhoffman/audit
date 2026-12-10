@@ -94,10 +94,7 @@ func (s *HistoryScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outc
 		}
 		stats = append(stats, run.Stat{Group: "history", Name: "format " + path, Value: f, Note: how})
 	}
-	host := s.Options.Host
-	if host == "" {
-		host, _ = os.Hostname()
-	}
+	host := HistDBHost(s.Options)
 	if total, onHost, onSession, e := history.HistDBCounts(ctx, s.Options.HistDB, host, s.Options.Session); e == nil {
 		stats = append(stats, run.Stat{Group: "history", Name: "histdb total entries", Value: fmt.Sprint(total)}, run.Stat{Group: "history", Name: "histdb this host", Value: fmt.Sprint(onHost)})
 		if s.Options.Session != 0 {
@@ -126,4 +123,13 @@ func (s *HistoryScanner) Scan(ctx context.Context, rep progress.Reporter) (*Outc
 		}
 	}
 	return &Outcome{Findings: fs, Errors: errs, Stats: stats, Gaps: gaps}, nil
+}
+
+// HistDBHost is this machine's name in histdb.
+func HistDBHost(o history.Options) string {
+	if o.Host != "" {
+		return o.Host
+	}
+	host, _ := os.Hostname()
+	return host
 }

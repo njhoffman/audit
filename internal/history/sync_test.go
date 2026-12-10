@@ -93,7 +93,7 @@ func TestSyncRefusalsAndForce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	empty, err := PlanSync(ctx, histdb(t), path)
+	empty, err := PlanSync(ctx, histdb(t), path, "")
 	if err != nil || empty.HistDB != 0 || empty.File != 3 || !strings.Contains(empty.Refusal, "no entries") {
 		t.Fatalf("empty histdb: %+v %v", empty, err)
 	}
@@ -101,7 +101,7 @@ func TestSyncRefusalsAndForce(t *testing.T) {
 		t.Fatal("an empty histdb never replaces the file, even with force")
 	}
 
-	fewer, err := PlanSync(ctx, histdb(t, "one", "two"), path)
+	fewer, err := PlanSync(ctx, histdb(t, "one", "two"), path, "")
 	if err != nil || fewer.HistDB != 2 || !strings.Contains(fewer.Refusal, "drop the 1") {
 		t.Fatalf("fewer: %+v %v", fewer, err)
 	}
@@ -125,7 +125,7 @@ func TestSyncRefusalsAndForce(t *testing.T) {
 		t.Error("the new file keeps a fresh mtime; restoring the old one hides the change from shells")
 	}
 
-	more, err := PlanSync(ctx, histdb(t, "a", "multi\nline", "c", "d"), path)
+	more, err := PlanSync(ctx, histdb(t, "one", "multi\nline", "two", "d"), path, "")
 	if err != nil || more.Refusal != "" {
 		t.Fatalf("more histdb entries need no force: %+v %v", more, err)
 	}
@@ -146,11 +146,11 @@ func TestSyncRoundTripsThroughZsh(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".zsh_history")
-	if err := os.WriteFile(path, []byte(": 1:0;x\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(""), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	want := "echo → ă é"
-	p, err := PlanSync(ctx, histdb(t, want), path)
+	p, err := PlanSync(ctx, histdb(t, want), path, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,5 +193,33 @@ func TestConfiguredFormatOverridesDetection(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != "echo one\\\necho two\nls\n" {
 		t.Errorf("the whole record went: %q", got)
+	}
+}
+
+func TestSyncUsesOneHost(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), ".zsh_history")
+	if err := os.WriteFile(path, []byte(": 1:0;mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dbPath := histdb(t, "mine", "theirs")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"INSERT INTO places VALUES (1, 'here'), (2, 'there')", "UPDATE history SET place_id=2 WHERE command_id=2"} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	for host, want := range map[string]struct {
+		n       int
+		refused bool
+	}{"here": {1, false}, "there": {1, true}, "": {2, false}, "nowhere": {0, true}} {
+		p, err := PlanSync(ctx, dbPath, path, host)
+		if err != nil || p.HistDB != want.n || (p.Refusal != "") != want.refused {
+			t.Errorf("host %q: %+v %v", host, p, err)
+		}
 	}
 }
