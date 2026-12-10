@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-10
+
 ### Added
 
 - The dashboard shows how much of the AI provider's session and week is used and when each resets; AI commands print it before they ask. It is read from files already on this machine: ccstatusline's cache for claude, codex's own session logs for codex.
