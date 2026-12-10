@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-10
+
 ### Added
 
 - `ai.review_daily_calls` (20): automatic AI reviews stop for the day after this many calls that reported no cost, as codex's do.
