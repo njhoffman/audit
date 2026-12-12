@@ -37,7 +37,7 @@ func newHistoryRunsFixesCmd(a *app) *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   "fixes",
-		Short: "What got fixed: tasks closed and reopened, packages updated, repos synced, files cleaned",
+		Short: "What got fixed: tasks closed, packages updated, repos synced, cleanups",
 		Long: `List what audit and you got done, newest first: tasks resolved by a rescan,
 marked done or won't do, and reopened when their problem came back; and
 every action step that succeeded (package and runtime updates, repo

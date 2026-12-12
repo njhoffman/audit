@@ -259,7 +259,7 @@ original history, including any sensitive entries you removed.`,
 			return errors.Join(failures...)
 		},
 	}
-	c.Flags().StringSliceVarP(&only, "only", "O", []string{"duplicates"}, "remove duplicates, multiline, patterns, or all")
+	c.Flags().StringSliceVarP(&only, "only", "O", []string{"duplicates"}, "what to remove, comma-separated")
 	c.Flags().BoolVarP(&dryRun, "dry-run", "N", false, "preview removals without changing history")
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "prune without asking; keep backups")
 	c.Flags().BoolVarP(&asJSON, "json", "j", false, "print the preview or pruning results as JSON")

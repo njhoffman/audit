@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -101,7 +100,7 @@ saved; --last shows the last cleanup.`,
 		},
 	}
 	fl := c.Flags()
-	fl.StringSliceVarP(&f.categories, "categories", "C", nil, "what to clean: "+strings.Join(files.Categories, ", ")+" or all")
+	fl.StringSliceVarP(&f.categories, "categories", "C", nil, "what to clean, comma-separated (default cache,build,cores)")
 	fl.BoolVarP(&f.dryRun, "dry-run", "N", false, "print the plan and the commands it would run, then stop")
 	fl.BoolVarP(&f.yes, "yes", "y", false, "clean without asking")
 	fl.BoolVarP(&f.stopOnError, "stop-on-error", "x", false, "skip the remaining steps after the first failure")

@@ -123,7 +123,7 @@ type aiFlags struct {
 func addAIFlags(c *cobra.Command, f *aiFlags) {
 	fl := c.Flags()
 	fl.BoolVarP(&f.refresh, "ai-refresh", "A", false, "ask again instead of using the cached answer")
-	fl.VarP((*levelValue)(&f.level), "level", "L", "analysis level: brief, standard or deep (default from config)")
+	fl.VarP((*levelValue)(&f.level), "level", "L", "analysis level (default ai.analysis_level)")
 	fl.BoolVarP(&f.json, "json", "j", false, "print the answer as JSON")
 }
 

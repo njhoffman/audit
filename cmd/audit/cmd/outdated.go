@@ -22,7 +22,7 @@ func newPackagesOutdatedCmd(a *app) *cobra.Command {
 	f := &scanFlags{}
 	c := &cobra.Command{
 		Use:   "outdated",
-		Short: "Check for updates and list outdated packages with installed and latest versions",
+		Short: "Check for updates and list the outdated packages with their versions",
 		Long: `Scan installed packages, refresh registry data subject to the configured
 cache age, and list only packages behind their latest release. --force
 ignores the registry cache age. System managers use their cached package
@@ -89,7 +89,7 @@ displayed packages and preserve --manager. Major releases need --major.`,
 		},
 	}
 	f.register(c)
-	c.Flags().StringSliceVarP(&managers, "manager", "M", nil, "check only these managers: "+strings.Join(packages.Names(), ", "))
+	c.Flags().StringSliceVarP(&managers, "manager", "M", nil, "check only these managers, comma-separated")
 	c.Flags().BoolVarP(&system, "system", "S", false, "include apt, snap and flatpak (--system=false leaves them out; default packages.system_managers)")
 	c.Flags().BoolVarP(&force, "force", "F", false, "rescan and refresh registry versions regardless of cache age")
 	c.Flags().StringVarP(&q.Find, "find", "f", "", "filter by package name, description or executable")

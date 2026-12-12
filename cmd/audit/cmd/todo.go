@@ -116,8 +116,8 @@ token that every request needs.`,
 	}
 	fl := c.Flags()
 	fl.StringVarP(&command, "cmd", "C", "", "only tasks of this command")
-	fl.StringSliceVarP(&priorities, "priority", "p", nil, "only these priorities: high, medium, low, suggestion")
-	fl.StringSliceVarP(&statuses, "status", "S", nil, "only these statuses: open, in-progress, done, wont-do, resolved")
+	fl.StringSliceVarP(&priorities, "priority", "p", nil, "only these priorities, comma-separated")
+	fl.StringSliceVarP(&statuses, "status", "S", nil, "only these statuses, comma-separated")
 	fl.BoolVarP(&all, "all", "a", false, "include closed tasks (done, won't do, resolved)")
 	fl.StringVarP(&search, "find", "f", "", "only tasks whose title, key or note contains this text")
 	fl.BoolVarP(&onlyNew, "new", "N", false, "only open tasks the last scan of their command created")
@@ -277,7 +277,7 @@ func newTodoAddCmd(a *app) *cobra.Command {
 		},
 	}
 	fl := c.Flags()
-	fl.StringVarP(&priority, "priority", "p", "medium", "high, medium, low or suggestion")
+	fl.StringVarP(&priority, "priority", "p", "medium", "the task's priority")
 	fl.StringVarP(&command, "cmd", "C", "", "file the task under this command (default manual)")
 	fl.StringVarP(&hint, "hint", "H", "", "how to do it")
 	fl.StringVarP(&note, "note", "N", "", "a note")
@@ -287,7 +287,8 @@ func newTodoAddCmd(a *app) *cobra.Command {
 func newTodoRmCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm ID",
-		Short: "Delete a task added by hand (scan tasks are closed with set ID wont-do)",
+		Short: "Delete a task added by hand",
+		Long:  "Delete a task added by hand with audit todo add. Tasks of scans are not deleted:\nclose them with audit todo set ID wont-do.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			id, err := parseID(args[0])

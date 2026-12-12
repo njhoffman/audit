@@ -165,6 +165,91 @@ apt, snap and flatpak are optional in every package scan. `packages.system_manag
 
 `audit packages update` uses `gup update` for Go binaries and `cargo install-update --locked` for crates when those tools are on PATH, so their own settings apply, and otherwise `go install` and `cargo install --locked`.
 
+## Help
+
+`audit --help`, `audit COMMAND --help` (or `-h`, or `audit help COMMAND`) and `audit help TOPIC` print one layout: a line with the command and its summary, then Usage, Description, Commands, Arguments, Switches, Examples and See also. A topic is a value a switch or an argument takes (`audit help warning`, `audit help uv`) or a kind of value (`audit help severity`). The zsh completion (`audit completion zsh`, or `bash`, `fish`, `powershell`), the man page (`audit manpage`) and the block below are written from the same spec. `just install` installs the man page and the bash completion too.
+
+<!-- begin audit --help: generated from the help spec -->
+```text
+audit - Audit system health, shell environment and installed packages
+
+Usage:
+  audit [switches]
+  audit -r [-a] [-O COMMAND,...] [-A] [switches]
+  audit COMMAND [switches]
+
+Commands:
+  ai           Check AI tools, MCP servers and AI projects
+  analyze      Review every command's saved results together with AI
+  backups      Check when backups last ran and which paths they cover
+  completion   Print the zsh, bash, fish or powershell completion script
+  config       Show the effective configuration or rewrite the default file
+  configs      Check config files and find configs of uninstalled programs
+  containers   Check docker and podman for old containers, images and volumes
+  environment  Scan shell startup, PATH and environment variables
+  export       Write the JSON snapshots that other programs read
+  files        Show where disk space goes and what can be reclaimed
+  help         Show the help of a command, or of a value or setting
+  history      Check shell history and show histdb statistics
+  manpage      Print the manual page, in roff for man or as Markdown
+  packages     Inventory user package managers and check their installs
+  repos        Find git repositories and check their state
+  schedule     Show, install or remove the systemd user timer that rescans
+               unattended
+  scripts      Describe and check your scripts
+  system       Scan processes, services, users, logs and program configs
+  todo         List and update the tasks scans create
+
+Switches:
+  -A, --ai                    With --rescan: add an AI review of each rescanned
+                              command (ai.provider; cached per result set)
+  -I, --ai-provider=PROVIDER  AI CLI for this run (claude, codex; default:
+                              ai.provider)
+  -a, --all                   With --rescan: rescan every command, fresh or not
+                              (implies --rescan)
+  -c, --config=FILE           Config file (default: $XDG_CONFIG_HOME/audit.yaml)
+  -D, --debug                 Show debug logs
+  -F, --fzf                   Open the dashboard in fzf (default: tui.interface;
+                              --fzf=false for the TUI)
+  -H, --html                  Write the HTML index and every command's latest
+                              report
+  -G, --nerd-fonts            Use Nerd Font icons (default: display.nerd_fonts;
+                              --nerd-fonts=false for Unicode markers)
+  -n, --no-color              Disable colors (also NO_COLOR or a redirected
+                              stdout)
+  -O, --only=COMMAND          With --rescan: only these commands,
+                              comma-separated (system, environment, packages,
+                              repos, files, backups, containers, configs,
+                              scripts, history, ai; implies --rescan)
+  -o, --open                  Like --html, then open the index
+  -q, --quiet                 Only errors; no progress bars or notices
+  -r, --rescan                Rescan every stale or never-run command, then
+                              print the summary
+  -s, --summary               Print the overview of saved results and open tasks
+  -v, --verbose               Show info logs (and package sources and
+                              executables in audit packages)
+  -W, --width=N               Wrap output at this many columns (default:
+                              terminal width)
+  -h, --help                  Show help; audit COMMAND --help for a command
+  -V, --version               Print the version
+
+Examples:
+  audit
+      The dashboard in a terminal: every command's last run, its age and open
+      tasks
+  audit -s
+      The same overview as text
+  audit -r
+      Rescan every stale command, several at once, then print the overview
+  audit -r -a -O repos,files
+      Rescan repos and files even if their results are fresh
+  audit -o
+      Write every command's HTML report and the index, then open the index
+
+Run audit COMMAND --help for details.
+```
+<!-- end audit --help -->
+
 ## Development
 
 ```sh
@@ -178,7 +263,8 @@ just test-one ./internal/config TestLoad
 just check              # gofmt check, lint, test, build: run before committing
 just release -n         # dry run of a release: version bump inferred from CHANGELOG.md
 just release            # gate, bump, date the changelog, commit, tag vX.Y.Z, push main + tag, reinstall
-just manpage            # man/audit.1 from man/audit.1.md
+just docs               # regenerate the help-generated parts of man/audit.1.md and README.md
+just manpage            # man/audit.1 (roff) from man/audit.1.md
 just cover              # coverage.html
 ```
 

@@ -30,6 +30,9 @@ func Execute() int {
 	root := newRootCmd(a)
 	err := root.ExecuteContext(ctx)
 	a.close()
+	if err == nil {
+		err = a.helpErr
+	}
 	if err != nil {
 		sayln(os.Stderr, "audit: "+err.Error())
 		return 1
@@ -152,7 +155,7 @@ Run without a command in a terminal for the interactive dashboard, or with
 	pf.BoolVarP(&a.flags.verbose, "verbose", "v", false, "show info logs (and package sources and executables in audit packages)")
 	pf.BoolVarP(&a.flags.debug, "debug", "D", false, "show debug logs")
 	pf.BoolVarP(&a.flags.quiet, "quiet", "q", false, "only errors; no progress bars or notices")
-	pf.StringVarP(&a.flags.aiProvider, "ai-provider", "I", "", "AI CLI for this run: claude or codex (default ai.provider)")
+	pf.StringVarP(&a.flags.aiProvider, "ai-provider", "I", "", "AI CLI for this run (default ai.provider)")
 	pf.BoolVarP(&a.flags.nerdFonts, "nerd-fonts", "G", false, "use Nerd Font icons (default display.nerd_fonts; --nerd-fonts=false for Unicode markers)")
 	a.flags.nerdFontsFlag = pf.Lookup("nerd-fonts")
 	root.MarkFlagsMutuallyExclusive("verbose", "quiet")
@@ -175,6 +178,7 @@ Run without a command in a terminal for the interactive dashboard, or with
 
 	root.AddCommand(scanCommands(a)...)
 	root.AddCommand(newTodoCmd(a), newConfigCmd(a), newExportCmd(a), newAnalyzeCmd(a), newScheduleCmd(a), newFzfHelperCmd(a))
+	installHelp(a, root)
 	return root
 }
 

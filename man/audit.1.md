@@ -262,6 +262,2197 @@ Without a command, **audit** opens an interactive dashboard when stdin and stdou
 **export**
 :   Writes the export files (see **EXPORT FILES**) into **export.dir**, or into _dir_ with **-d**/**\-\-dir**, and prints the directory. Nothing is scanned. With **export.enabled**, the default, the files are already rewritten after every command that saves something, including one that then fails; this writes them on demand.
 
+<!-- begin command reference: generated from the help spec by audit manpage -m -->
+
+# COMMAND REFERENCE
+
+Each command as **audit** _COMMAND_ **\-\-help** shows it: its summary, usage, arguments, switches and examples. The global switches are under GLOBAL OPTIONS; **audit help** _TOPIC_ describes each value a switch or an argument takes.
+
+### audit ai
+
+Check AI tools, MCP servers and AI projects.
+
+**audit** **ai** \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-p**, **\-\-ping**
+:   Send one tiny request to each logged-in provider (implies \-\-rescan)
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit ai
+    The saved AI tooling results while they are fresh, else a new scan
+audit ai -r
+    Scan again now, whatever the age of the saved results
+audit ai -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit ai -r -p
+    Scan again and send one tiny request to each logged-in provider
+```
+
+### audit analyze
+
+Review every command's saved results together with AI.
+
+**audit** **analyze** \[switches\]
+
+**\-A**, **\-\-ai-refresh**
+:   Ask again instead of using the cached answer
+
+**\-j**, **\-\-json**
+:   Print the answer as JSON
+
+**\-L**, **\-\-level**=_LEVEL_
+:   Analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-t**, **\-\-tasks**
+:   File AI suggestions as tasks instead of printing a review
+
+Examples:
+
+```
+audit analyze
+    An AI review of every command's saved results and the open tasks
+audit analyze -L brief
+    The same review, shorter
+audit analyze -t
+    File the AI's suggestions as tasks instead of printing a review
+```
+
+### audit backups
+
+Check when backups last ran and which paths they cover.
+
+**audit** **backups** \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit backups
+    The saved backups results while they are fresh, else a new scan
+audit backups -r
+    Scan again now, whatever the age of the saved results
+audit backups -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+```
+
+### audit completion
+
+Print the zsh, bash, fish or powershell completion script.
+
+**audit** **completion** _SHELL_ \[switches\]
+
+_SHELL_
+:   The shell to print the completion script for
+
+**zsh**
+:   The zsh completion: groups, descriptions and values
+
+**bash**
+:   The bash completion, through audit's own \_\_complete
+
+**fish**
+:   The fish completion
+
+**powershell**
+:   The PowerShell completion
+
+Examples:
+
+```
+audit completion zsh > ~/.local/share/zsh/site-functions/_audit
+    Install the zsh completion where zsh finds it
+audit completion bash > ~/.local/share/bash-completion/completions/audit
+    Install the bash completion
+```
+
+### audit config
+
+Show the effective configuration or rewrite the default file.
+
+**audit** **config** \[switches\]
+
+**\-f**, **\-\-force**
+:   With \-\-init, overwrite an existing file
+
+**\-i**, **\-\-init**
+:   Write the commented default config file
+
+**\-p**, **\-\-path**
+:   Print the config file path only
+
+Examples:
+
+```
+audit config
+    The configuration in effect, with the keys that match no setting
+audit config -p
+    Only the path of the config file
+audit config -i -f
+    Write the commented default file again over the existing one
+```
+
+### audit configs
+
+Check config files and find configs of uninstalled programs.
+
+**audit** **configs** \[switches\]
+
+**audit** **configs** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-O**, **\-\-orphans**
+:   List only configs that belong to no installed program (implies \-\-list)
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit configs
+    The saved configs results while they are fresh, else a new scan
+audit configs -r
+    Scan again now, whatever the age of the saved results
+audit configs -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit configs -O
+    Only the configs that belong to no installed program
+```
+
+### audit configs clean
+
+Move configs of uninstalled programs to the trash.
+
+**audit** **configs** **clean** \[_PATH_ ...\] \[switches\]
+
+_PATH_
+:   Only these orphaned configs; one not named like an uninstalled package must be named
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed steps failed
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the cleanup as JSON
+
+**\-L**, **\-\-last**
+:   Show the last cleanup; change nothing
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining steps after the first failure
+
+**\-y**, **\-\-yes**
+:   Clean without asking
+
+Examples:
+
+```
+audit configs clean -N
+    The plan: which orphaned configs would go to the trash
+audit configs clean
+    Move them to the trash, after confirming the plan
+audit configs clean -L
+    The last cleanup again
+```
+
+### audit containers
+
+Check docker and podman for old containers, images and volumes.
+
+**audit** **containers** \[switches\]
+
+**audit** **containers** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit containers
+    The saved containers results while they are fresh, else a new scan
+audit containers -r
+    Scan again now, whatever the age of the saved results
+audit containers -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+```
+
+### audit containers clean
+
+Remove the stopped containers and dangling images that scans found.
+
+**audit** **containers** **clean** \[_NAME_ ...\] \[switches\]
+
+_NAME_
+:   Only these containers, images or volumes (names or IDs)
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed steps failed
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the cleanup as JSON
+
+**\-L**, **\-\-last**
+:   Show the last cleanup; change nothing
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining steps after the first failure
+
+**\-V**, **\-\-volumes**
+:   Also remove the volumes no container uses
+
+**\-y**, **\-\-yes**
+:   Clean without asking
+
+Examples:
+
+```
+audit containers clean -N
+    The plan: the stopped containers and dangling images to remove
+audit containers clean -V
+    Remove them and the unused volumes, after confirming
+```
+
+### audit environment
+
+Scan shell startup, PATH and environment variables.
+
+**audit** **environment** \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit environment
+    The saved shell environment results while they are fresh, else a new scan
+audit environment -r
+    Scan again now, whatever the age of the saved results
+audit environment -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit environment -o
+    Write the HTML report and open it
+```
+
+### audit export
+
+Write the JSON snapshots that other programs read.
+
+**audit** **export** \[switches\]
+
+**\-d**, **\-\-dir**=_DIR_
+:   Write the files here instead of export.dir
+
+Examples:
+
+```
+audit export
+    Write the JSON snapshots to export.dir and print its path
+audit export -d /tmp/audit-export
+    Write them to another directory
+```
+
+### audit files
+
+Show where disk space goes and what can be reclaimed.
+
+**audit** **files** \[switches\]
+
+**audit** **files** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit files
+    The saved disk use results while they are fresh, else a new scan
+audit files -r
+    Scan again now, whatever the age of the saved results
+audit files -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+```
+
+### audit files clean
+
+Reclaim the space audit files found.
+
+**audit** **files** **clean** \[_PATH_ ...\] \[switches\]
+
+_PATH_
+:   Only these targets of the saved results
+
+**\-C**, **\-\-categories**=_CATEGORY_
+:   What to clean, comma-separated (cache, build, cores, appcache, orphaned, downloads, duplicates, trash, all; default: cache,build,cores)
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed steps failed
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the cleanup as JSON
+
+**\-L**, **\-\-last**
+:   Show the last cleanup; change nothing
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining steps after the first failure
+
+**\-y**, **\-\-yes**
+:   Clean without asking
+
+Examples:
+
+```
+audit files clean -N
+    The plan for caches, idle build directories and core dumps
+audit files clean -C all -N
+    The plan for every category, the trash included
+audit files clean -C downloads
+    Move old downloads to the trash, after confirming
+audit files clean -L
+    The last cleanup again
+```
+
+### audit help
+
+Show the help of a command, or of a value or setting.
+
+**audit** **help** \[_COMMAND_ ... | _TOPIC_\] \[switches\]
+
+_COMMAND_
+:   A command, or a command and its subcommands: the same text as COMMAND \-\-help
+
+_TOPIC_
+:   A value a switch or argument takes, or a kind of value
+
+**severity**
+:   How serious a finding is, from critical to info
+
+**level**
+:   How deep an AI review or explanation goes
+
+**provider**
+:   The AI CLI that reviews, explains and fixes
+
+**command**
+:   The scanning commands, whose results are saved
+
+**part**
+:   The parts of audit system that \-\-only scans
+
+**manager**
+:   The package managers audit packages inventories
+
+**gap**
+:   How far a package is behind its latest release
+
+**category**
+:   What audit files clean reclaims
+
+**prune**
+:   What audit history prune removes
+
+**priority**
+:   How urgent a task is
+
+**status**
+:   Where a task stands
+
+**owner**
+:   Whose repos audit repos \-\-owner lists
+
+**runtime**
+:   The runtimes packages run on
+
+**shell**
+:   The shells audit completion writes a script for
+
+Examples:
+
+```
+audit help packages update
+    The help of audit packages update
+audit help severity
+    The severities, from critical to info
+audit help warning
+    What a warning is and how to show only those
+```
+
+### audit history
+
+Check shell history and show histdb statistics.
+
+**audit** **history** \[switches\]
+
+**audit** **history** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit history
+    The saved shell history results while they are fresh, else a new scan
+audit history -r
+    Scan again now, whatever the age of the saved results
+audit history -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit history runs packages
+    The saved runs of audit packages
+```
+
+### audit history backups
+
+List the backups prune, sync and restore keep beside each history.
+
+**audit** **history** **backups** \[switches\]
+
+**audit** **history** **backups** _COMMAND_ \[switches\]
+
+**\-j**, **\-\-json**
+:   Print the backups as JSON
+
+Examples:
+
+```
+audit history backups
+    The backups beside each history, newest first
+audit history backups -j
+    The same as JSON
+```
+
+### audit history backups clean
+
+Remove history backups by age or count.
+
+**audit** **history** **backups** **clean** \[switches\]
+
+**\-N**, **\-\-dry-run**
+:   List what would be removed
+
+**\-j**, **\-\-json**
+:   Print the plan or result as JSON
+
+**\-k**, **\-\-keep**=_N_
+:   Keep only this many newest backups per history
+
+**\-o**, **\-\-older-than**=_DURATION_
+:   Remove backups older than this (e.g. 720h)
+
+**\-y**, **\-\-yes**
+:   Remove without asking
+
+Examples:
+
+```
+audit history backups clean -o 720h
+    Remove the backups older than 30 days, after confirming
+audit history backups clean -k 2 -N
+    What keeping the two newest backups per history would remove
+```
+
+### audit history backups restore
+
+Put a history backup back over its history.
+
+**audit** **history** **backups** **restore** _BACKUP_ \[switches\]
+
+_BACKUP_
+:   A backup file that audit history backups lists
+
+**\-N**, **\-\-dry-run**
+:   Show what restoring would change
+
+**\-j**, **\-\-json**
+:   Print the plan or result as JSON
+
+**\-y**, **\-\-yes**
+:   Restore without asking
+
+Examples:
+
+```
+audit history backups restore -N ~/..zsh_history.audit-backup-1234
+    What putting that backup back would change (a name audit history backups lists)
+audit history backups restore ~/..zsh_history.audit-backup-1234
+    Put it back over ~/.zsh_history, after backing up the current history
+```
+
+### audit history prune
+
+Preview and remove duplicate or unwanted shell history entries.
+
+**audit** **history** **prune** \[_FILE_ ...\] \[switches\]
+
+_FILE_
+:   Only these of the configured history files
+
+**\-N**, **\-\-dry-run**
+:   Preview removals without changing history
+
+**\-j**, **\-\-json**
+:   Print the preview or pruning results as JSON
+
+**\-L**, **\-\-last**
+:   Show the last recorded prune, sync or restore; change nothing
+
+**\-O**, **\-\-only**=_KIND_
+:   What to remove, comma-separated (duplicates, multiline, patterns, all; default: duplicates)
+
+**\-y**, **\-\-yes**
+:   Prune without asking; keep backups
+
+Examples:
+
+```
+audit history prune -N
+    Preview the duplicate removals (the first occurrence stays)
+audit history prune
+    Remove the duplicates after confirming, with a backup beside each file
+audit history prune -O all -N
+    Preview duplicates, multiline entries and pattern matches
+audit history prune -L
+    The last prune, sync or restore
+```
+
+### audit history runs
+
+List saved runs, newest first.
+
+**audit** **history** **runs** \[_COMMAND_\] \[switches\]
+
+**audit** **history** **runs** _COMMAND_ \[switches\]
+
+_COMMAND_
+:   Only the runs of this command
+
+**system**
+:   Scan processes, services, users, logs and program configs
+
+**environment**
+:   Scan shell startup, PATH and environment variables
+
+**packages**
+:   Inventory user package managers and check their installs
+
+**repos**
+:   Find git repositories and check their state
+
+**files**
+:   Show where disk space goes and what can be reclaimed
+
+**backups**
+:   Check when backups last ran and which paths they cover
+
+**containers**
+:   Check docker and podman for old containers, images and volumes
+
+**configs**
+:   Check config files and find configs of uninstalled programs
+
+**scripts**
+:   Describe and check your scripts
+
+**history**
+:   Check shell history and show histdb statistics
+
+**ai**
+:   Check AI tools, MCP servers and AI projects
+
+**\-j**, **\-\-json**
+:   Print runs as JSON
+
+**\-l**, **\-\-limit**=_N_
+:   Show at most this many runs (0 for all; default: 20)
+
+Examples:
+
+```
+audit history runs
+    The last 20 saved runs of every command
+audit history runs packages -l 5
+    The last five runs of audit packages
+```
+
+### audit history runs diff
+
+Show findings added, resolved and changed between two saved runs.
+
+**audit** **history** **runs** **diff** _A_ \[_B_\] \[switches\]
+
+_A_
+:   A run ID from audit history runs
+
+_B_
+:   The run to compare with (default: the run of the same command saved before A)
+
+**\-j**, **\-\-json**
+:   Print the difference as JSON
+
+Examples:
+
+```
+audit history runs diff 179
+    What changed in run 179 since the files run before it
+audit history runs diff 179 178 -j
+    The difference between two runs, as JSON
+```
+
+### audit history runs fixes
+
+What got fixed: tasks closed, packages updated, repos synced, cleanups.
+
+**audit** **history** **runs** **fixes** \[switches\]
+
+**\-j**, **\-\-json**
+:   Print the entries as JSON
+
+**\-l**, **\-\-limit**=_N_
+:   List at most this many entries (0 for all; the totals count every one; default: 30)
+
+**\-s**, **\-\-since**=_DURATION_
+:   Only entries newer than this (e.g. 720h)
+
+Examples:
+
+```
+audit history runs fixes
+    The last 30 things that got fixed, with totals
+audit history runs fixes -s 168h
+    What got fixed in the last week
+```
+
+### audit history sync
+
+Rebuild a zsh history file from histdb.
+
+**audit** **history** **sync** \[switches\]
+
+**\-a**, **\-\-all-hosts**
+:   Use every machine's histdb entries, not only this one's
+
+**\-f**, **\-\-file**=_FILE_
+:   The zsh history file to rebuild (default: the first zsh file in shell\_history.files)
+
+**\-F**, **\-\-force**
+:   Replace even when that drops entries histdb does not have
+
+**\-y**, **\-\-yes**
+:   Replace without asking; keep a private backup
+
+Examples:
+
+```
+audit history sync
+    Rebuild ~/.zsh_history from this machine's histdb entries, after confirming
+audit history sync -a
+    Use every machine's histdb entries
+audit history sync -f ~/.zsh_history -y
+    Rebuild that file without asking
+```
+
+### audit manpage
+
+Print the manual page, in roff for man or as Markdown.
+
+**audit** **manpage** \[switches\]
+
+**\-m**, **\-\-markdown**
+:   Print the Markdown source (man/audit.1.md) instead of roff
+
+Examples:
+
+```
+audit manpage > ~/.local/share/man/man1/audit.1
+    Install the manual page
+audit manpage -m
+    Its Markdown source, man/audit.1.md
+```
+
+### audit packages
+
+Inventory user package managers and check their installs.
+
+**audit** **packages** \[switches\]
+
+**audit** **packages** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-f**, **\-\-find**=_TEXT_
+:   List only packages whose name, description or executables contain this text (implies \-\-list)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-M**, **\-\-manager**=_MANAGER_
+:   Inventory only these managers, comma-separated (uv, pnpm, cargo, go, gem, gh, apt, snap, flatpak, bins)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-u**, **\-\-outdated**
+:   List only packages behind their latest release (implies \-\-list)
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+**\-S**, **\-\-system**
+:   Include apt, snap and flatpak in this scan (\-\-system=false leaves them out; default: packages.system\_managers)
+
+**\-t**, **\-\-tag**=_TAG_
+:   List only packages with all of these tags (repeatable; implies \-\-list)
+
+Examples:
+
+```
+audit packages
+    The saved package results while they are fresh, else a new scan
+audit packages -r
+    Scan again now, whatever the age of the saved results
+audit packages -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit packages -u
+    The outdated packages, with their latest release and its age
+audit packages -t node -f lint
+    Packages tagged node whose name or description mentions lint
+```
+
+### audit packages bins
+
+List loose binaries and where they come from.
+
+**audit** **packages** **bins** \[switches\]
+
+**audit** **packages** **bins** _COMMAND_ \[switches\]
+
+**\-j**, **\-\-json**
+:   Print the binaries as JSON
+
+Examples:
+
+```
+audit packages bins
+    The loose binaries, their kind and where they are tracked from
+audit packages bins -j
+    The same as JSON
+```
+
+### audit packages bins install
+
+Install a tracked binary's latest (or a given) GitHub release.
+
+**audit** **packages** **bins** **install** _NAME_ \[switches\]
+
+_NAME_
+:   A binary tracked with audit packages bins track
+
+**\-F**, **\-\-force**
+:   Install even when the tracked version is already that release
+
+**\-r**, **\-\-release**=_TAG_
+:   Install this release tag instead of the latest
+
+**\-k**, **\-\-skip-checksum**
+:   Install even when the release publishes no sha256
+
+Examples:
+
+```
+audit packages bins install bat
+    Install bat's latest release (once tracked)
+audit packages bins install bat -r v0.24.0
+    Install that release instead
+```
+
+### audit packages bins track
+
+Record which GitHub repo's releases a loose binary comes from.
+
+**audit** **packages** **bins** **track** _NAME_ OWNER/REPO\[:ASSET-GLOB\] \[switches\]
+
+_NAME_
+:   A loose binary in packages.scan\_dirs
+
+_OWNER/REPO_
+:   The GitHub repo whose releases it comes from
+
+_ASSET-GLOB_
+:   The release asset to take, when the automatic choice is wrong
+
+**\-s**, **\-\-installed**=_VERSION_
+:   The installed release, instead of asking NAME \-\-version
+
+Examples:
+
+```
+audit packages bins track bat sharkdp/bat
+    Record that bat comes from sharkdp/bat's releases
+audit packages bins track bat 'sharkdp/bat:*x86_64-unknown-linux-musl*'
+    The same, taking the musl build
+```
+
+### audit packages bins untrack
+
+Forget where a loose binary comes from.
+
+**audit** **packages** **bins** **untrack** _NAME_ \[switches\]
+
+_NAME_
+:   A tracked binary
+
+Examples:
+
+```
+audit packages bins untrack bat
+    Forget where bat comes from
+```
+
+### audit packages info
+
+Show the cached registry details and tags of one package.
+
+**audit** **packages** **info** _PACKAGE_ \[switches\]
+
+_PACKAGE_
+:   An installed package, as manager:name when the name is ambiguous
+
+**\-j**, **\-\-json**
+:   Print the package as JSON
+
+Examples:
+
+```
+audit packages info ansible-lint
+    Installed and latest version, description, tags and more
+audit packages info uv:ansible-lint -j
+    The same as JSON, naming the manager
+```
+
+### audit packages list
+
+List installed packages across managers, with their updates by level.
+
+**audit** **packages** **list** \[switches\]
+
+**\-f**, **\-\-find**=_TEXT_
+:   List only packages whose name, description or executables contain this text
+
+**\-g**, **\-\-gap**=_GAP_
+:   List only packages this far behind (patch, minor, major, update, all; implies \-\-outdated)
+
+**\-j**, **\-\-json**
+:   Print the packages as JSON
+
+**\-M**, **\-\-manager**=_MANAGER_
+:   List only these managers' packages, comma-separated (uv, pnpm, cargo, go, gem, gh, apt, snap, flatpak, bins)
+
+**\-u**, **\-\-outdated**
+:   List only packages behind their latest release
+
+**\-r**, **\-\-rescan**
+:   Scan the packages first
+
+**\-t**, **\-\-tag**=_TAG_
+:   List only packages with all of these tags
+
+**\-T**, **\-\-tsv**
+:   Print tab-separated lines: ref, manager, name, version, latest, gap, colored row
+
+Examples:
+
+```
+audit packages list
+    Every installed package in one table
+audit packages list -g major,minor -M uv,cargo
+    The uv and cargo packages a major or minor release behind
+audit packages list -u -T
+    The outdated packages as tab-separated lines for fzf
+```
+
+### audit packages outdated
+
+Check for updates and list the outdated packages with their versions.
+
+**audit** **packages** **outdated** \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-f**, **\-\-find**=_TEXT_
+:   Filter by package name, description or executable
+
+**\-F**, **\-\-force**
+:   Rescan and refresh registry versions regardless of cache age
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-M**, **\-\-manager**=_MANAGER_
+:   Check only these managers, comma-separated (uv, pnpm, cargo, go, gem, gh, apt, snap, flatpak, bins)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+**\-S**, **\-\-system**
+:   Include apt, snap and flatpak (\-\-system=false leaves them out; default: packages.system\_managers)
+
+Examples:
+
+```
+audit packages outdated
+    Scan, refresh the registry cache and list the outdated packages
+audit packages outdated -F
+    The same, looking every package up again
+audit packages outdated -l
+    The saved list, without scanning
+```
+
+### audit packages registry
+
+Look packages up in their registries and refresh the cache.
+
+**audit** **packages** **registry** \[_PACKAGE_ ...\] \[switches\]
+
+_PACKAGE_
+:   Look these up whatever their cache age (manager:name when ambiguous)
+
+**\-A**, **\-\-ai-retag**
+:   Like \-\-ai-tags, but tag every package again
+
+**\-a**, **\-\-ai-tags**
+:   Tag untagged packages through the AI CLI (ai.provider)
+
+**\-F**, **\-\-force**
+:   Look everything up, ignoring the age of cached entries
+
+**\-j**, **\-\-json**
+:   Print the run and the annotated inventory as JSON
+
+**\-l**, **\-\-list**
+:   Print findings one per line plus the inventory
+
+**\-M**, **\-\-manager**=_MANAGER_
+:   Look up only these managers, comma-separated (uv, pnpm, cargo, go, gem, gh, apt, snap, flatpak, bins)
+
+Examples:
+
+```
+audit packages registry
+    Refresh the stale registry entries, then rescan
+audit packages registry ansible-lint
+    Look one package up now
+audit packages registry -a
+    Also tag the untagged packages through the AI CLI
+```
+
+### audit packages runtimes
+
+List the runtimes packages run on and their newer releases.
+
+**audit** **packages** **runtimes** \[switches\]
+
+**audit** **packages** **runtimes** _COMMAND_ \[switches\]
+
+**\-F**, **\-\-force**
+:   Look the releases up again, ignoring the cache age
+
+**\-j**, **\-\-json**
+:   Print the runtimes as JSON
+
+Examples:
+
+```
+audit packages runtimes
+    python, node, rust, go and ruby: installed, newest and what owns them
+audit packages runtimes -F
+    The same, looking the releases up again
+```
+
+### audit packages runtimes migrate
+
+Move packages onto the current runtimes.
+
+**audit** **packages** **runtimes** **migrate** \[_RUNTIME_ ...\] \[switches\]
+
+_RUNTIME_
+:   Only the packages on these runtimes
+
+**python**
+:   uv-managed pythons and the interpreters uv tools run on
+
+**node**
+:   pnpm's node runtime and the globals installed under it
+
+**ruby**
+:   The system ruby and gems left in another ruby's directory
+
+**rust**
+:   rustup toolchains and crates built by an older rustc
+
+**go**
+:   Go binaries from go install, or the go runtime
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed migrations failed
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the migration as JSON
+
+**\-P**, **\-\-prune**
+:   With \-\-yes, also remove stale runtime directories and replaced pythons
+
+**\-b**, **\-\-rebuild**
+:   Also rebuild cargo and go binaries built by an older toolchain
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining migrations after the first failure
+
+**\-y**, **\-\-yes**
+:   Migrate without asking
+
+Examples:
+
+```
+audit packages runtimes migrate -N
+    The plan: packages to reinstall onto the current runtimes
+audit packages runtimes migrate python
+    Move the uv tools onto the current python, after confirming
+audit packages runtimes migrate -b -N
+    Also plan rebuilding cargo and go binaries
+```
+
+### audit packages runtimes update
+
+Update runtimes owned by uv, pnpm or rustup.
+
+**audit** **packages** **runtimes** **update** \[_RUNTIME_ ...\] \[switches\]
+
+_RUNTIME_
+:   Only these runtimes
+
+**python**
+:   uv-managed pythons and the interpreters uv tools run on
+
+**node**
+:   pnpm's node runtime and the globals installed under it
+
+**ruby**
+:   The system ruby and gems left in another ruby's directory
+
+**rust**
+:   rustup toolchains and crates built by an older rustc
+
+**go**
+:   Go binaries from go install, or the go runtime
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed updates failed (with \-\-last, the last one's)
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the update as JSON
+
+**\-L**, **\-\-last**
+:   Show the last runtime update or migration; update nothing
+
+**\-m**, **\-\-major**
+:   Also move to a new python minor or node LTS major
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining updates after the first failure
+
+**\-y**, **\-\-yes**
+:   Update without asking
+
+Examples:
+
+```
+audit packages runtimes update -N
+    The plan: each runtime's newest release of its line
+audit packages runtimes update node -m
+    Move node to the newest LTS major, after confirming
+audit packages runtimes update -L
+    The last runtime update or migration again
+```
+
+### audit packages tag
+
+List, add or remove package tags.
+
+**audit** **packages** **tag** \[_PACKAGE_ \[_TAG_ ...\]\] \[switches\]
+
+_PACKAGE_
+:   An installed package (manager:name when ambiguous)
+
+_TAG_
+:   Tags to add, or with \-\-delete remove
+
+**\-d**, **\-\-delete**
+:   Remove the given tags instead of adding them
+
+**\-j**, **\-\-json**
+:   Print as JSON
+
+Examples:
+
+```
+audit packages tag
+    Every tag in use, with how many packages carry it
+audit packages tag ansible-lint
+    The tags of one package
+audit packages tag ansible-lint linter
+    Add the tag linter
+audit packages tag ansible-lint linter -d
+    Remove it again
+```
+
+### audit packages update
+
+Update outdated packages with their own managers.
+
+**audit** **packages** **update** \[_PACKAGE_ ...\] \[switches\]
+
+_PACKAGE_
+:   Only these packages (manager:name when ambiguous); named ones are always listed
+
+**\-a**, **\-\-all**
+:   Update every package the filters match, major releases included
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed updates failed (with \-\-last, the last update's)
+
+**\-g**, **\-\-gap**=_GAP_
+:   Update only packages this far behind (patch, minor, major, update, all; major implies \-\-major)
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the update as JSON
+
+**\-L**, **\-\-last**
+:   Show the last update and its errors; update nothing
+
+**\-m**, **\-\-major**
+:   Also update across major releases
+
+**\-M**, **\-\-manager**=_MANAGER_
+:   Update only these managers, comma-separated (uv, pnpm, cargo, go, gem, gh, apt, snap, flatpak, bins)
+
+**\-p**, **\-\-pick**
+:   Choose the packages to update in fzf from the outdated list (filtered by \-\-manager and \-\-gap)
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining updates after the first failure
+
+**\-S**, **\-\-system**
+:   Include apt, snap and flatpak (\-\-system=false leaves them out; default: packages.system\_managers)
+
+**\-y**, **\-\-yes**
+:   Update without asking
+
+Examples:
+
+```
+audit packages update -N
+    The plan and the commands it would run
+audit packages update
+    Update the packages a minor or patch release behind, after confirming
+audit packages update uv:ansible-lint
+    Update one named package
+audit packages update -p -g patch
+    Pick patch updates in fzf, then update them
+audit packages update -L
+    The last update and its errors again
+```
+
+### audit repos
+
+Find git repositories and check their state.
+
+**audit** **repos** \[switches\]
+
+**audit** **repos** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-d**, **\-\-dirty**
+:   List only repos with local work: changes, untracked files, stashes or unpushed commits (implies \-\-list)
+
+**\-f**, **\-\-find**=_TEXT_
+:   List only repos whose path, name or description contains this text (implies \-\-list)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-u**, **\-\-outdated**
+:   List only repos behind their upstream (implies \-\-list)
+
+**\-O**, **\-\-owner**=_OWNER_
+:   List only repos of this owner, or mine or others (mine, others; implies \-\-list)
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+**\-t**, **\-\-tag**=_TAG_
+:   List only repos with all of these tags (implies \-\-list)
+
+Examples:
+
+```
+audit repos
+    The saved repo results while they are fresh, else a new scan
+audit repos -r
+    Scan again now, whatever the age of the saved results
+audit repos -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit repos -d
+    Only the repos with local work: changes, stashes or unpushed commits
+```
+
+### audit repos info
+
+Show what audit knows about one repo.
+
+**audit** **repos** **info** _REPO_ \[switches\]
+
+_REPO_
+:   A repo by name, owner/name or path
+
+**\-j**, **\-\-json**
+:   Print the repo as JSON
+
+Examples:
+
+```
+audit repos info audit
+    Path, remote, branch, tags and GitHub data of one repo
+audit repos info audit -j
+    The same as JSON
+```
+
+### audit repos refresh
+
+Fetch every repo and refresh the GitHub data, then rescan.
+
+**audit** **repos** **refresh** \[switches\]
+
+**\-F**, **\-\-force**
+:   Ask GitHub about every repo, ignoring the cache age
+
+**\-j**, **\-\-json**
+:   Print the run and the repos as JSON
+
+**\-l**, **\-\-list**
+:   Print findings one per line plus the repos
+
+**\-N**, **\-\-no-fetch**
+:   Only refresh the GitHub data; do not fetch
+
+Examples:
+
+```
+audit repos refresh
+    Fetch every repo and refresh the stale GitHub data, then rescan
+audit repos refresh -N -F
+    Only ask GitHub about every repo again
+```
+
+### audit repos sync
+
+Fast-forward clean repos and apply GitHub renames.
+
+**audit** **repos** **sync** \[_REPO_ ...\] \[switches\]
+
+_REPO_
+:   Only these repos
+
+**\-N**, **\-\-dry-run**
+:   Print the plan and the commands it would run, then stop
+
+**\-e**, **\-\-explain**
+:   Ask the AI why the failed steps failed
+
+**\-j**, **\-\-json**
+:   Print the plan (with \-\-dry-run) or the sync as JSON
+
+**\-L**, **\-\-last**
+:   Show the last sync; change nothing
+
+**\-m**, **\-\-move**
+:   Also move clones to their ghq path and repoint links
+
+**\-o**, **\-\-offline**
+:   Plan from the last fetch instead of fetching first
+
+**\-p**, **\-\-push**
+:   Also push your own repos that are only ahead of their upstream
+
+**\-x**, **\-\-stop-on-error**
+:   Skip the remaining steps after the first failure
+
+**\-y**, **\-\-yes**
+:   Sync without asking
+
+Examples:
+
+```
+audit repos sync -N
+    Fetch, then show the plan
+audit repos sync
+    Fast-forward the clean repos and apply renames, after confirming
+audit repos sync -o -p -N
+    Plan from the last fetch, pushes of your own repos included
+```
+
+### audit repos tag
+
+Add (or with -d remove) your own tags on a repo.
+
+**audit** **repos** **tag** _REPO_ _TAG_ ... \[switches\]
+
+_REPO_
+:   A repo by name, owner/name or path
+
+_TAG_
+:   Tags to add, or with \-\-delete remove
+
+**\-d**, **\-\-delete**
+:   Remove the tags instead of adding them
+
+Examples:
+
+```
+audit repos tag audit cli
+    Tag the audit repo cli
+audit repos tag audit cli -d
+    Remove the tag again
+```
+
+### audit schedule
+
+Show, install or remove the systemd user timer that rescans unattended.
+
+**audit** **schedule** \[switches\]
+
+**audit** **schedule** _COMMAND_ \[switches\]
+
+**\-j**, **\-\-json**
+:   Print the timer's state as JSON
+
+Examples:
+
+```
+audit schedule
+    Whether the timer is installed, when it runs next and how it last ended
+audit schedule -j
+    The same as JSON
+```
+
+### audit schedule install
+
+Write and enable the timer from the schedule settings.
+
+**audit** **schedule** **install** \[switches\]
+
+**\-N**, **\-\-dry-run**
+:   Print the unit files instead of installing them
+
+Examples:
+
+```
+audit schedule install -N
+    The unit files it would write
+audit schedule install
+    Write and enable the timer
+```
+
+### audit schedule remove
+
+Disable the timer and delete its unit files.
+
+**audit** **schedule** **remove** \[switches\]
+
+Examples:
+
+```
+audit schedule remove
+    Disable the timer and delete its unit files
+```
+
+### audit scripts
+
+Describe and check your scripts.
+
+**audit** **scripts** \[switches\]
+
+**audit** **scripts** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-f**, **\-\-find**=_TEXT_
+:   List only scripts whose path or description contains this text (implies \-\-list)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit scripts
+    The saved scripts results while they are fresh, else a new scan
+audit scripts -r
+    Scan again now, whatever the age of the saved results
+audit scripts -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit scripts -f torrent
+    The scripts whose path or description mentions torrent
+```
+
+### audit scripts describe
+
+Ask the AI to describe scripts that have no header description.
+
+**audit** **scripts** **describe** \[_SCRIPT_ ...\] \[switches\]
+
+_SCRIPT_
+:   Only these scripts, by name or path
+
+**\-A**, **\-\-ai-refresh**
+:   Ask again instead of using cached answers
+
+**\-a**, **\-\-all**
+:   Describe every script, header description or not
+
+**\-j**, **\-\-json**
+:   Print the new descriptions as JSON
+
+Examples:
+
+```
+audit scripts describe
+    Ask the AI to describe the scripts without a header description
+audit scripts describe add-torrent.sh -A
+    Describe one script again
+```
+
+### audit scripts info
+
+Show one script's description, usage and issues.
+
+**audit** **scripts** **info** _SCRIPT_ \[switches\]
+
+_SCRIPT_
+:   A script by name or path
+
+**\-j**, **\-\-json**
+:   Print the script as JSON
+
+Examples:
+
+```
+audit scripts info add-torrent.sh
+    Its description, usage and issues
+audit scripts info add-torrent.sh -j
+    The same as JSON
+```
+
+### audit system
+
+Scan processes, services, users, logs and program configs.
+
+**audit** **system** \[switches\]
+
+**\-a**, **\-\-ai**
+:   Add an AI review through the AI CLI (ai.provider; cached per result set)
+
+**\-A**, **\-\-ai-refresh**
+:   Like \-\-ai, but ask again instead of using the cache
+
+**\-k**, **\-\-check**=_PREFIX_
+:   Show only findings whose check id starts with this prefix
+
+**\-w**, **\-\-diff**
+:   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-H**, **\-\-html**
+:   Write the HTML report and print its path
+
+**\-j**, **\-\-json**
+:   Print the run as JSON (no scan)
+
+**\-L**, **\-\-level**=_LEVEL_
+:   AI analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+**\-l**, **\-\-list**
+:   Print one line per finding plus the command's inventory (no scan)
+
+**\-m**, **\-\-min-severity**=_SEVERITY_
+:   Hide findings below this severity (critical, error, warning, notice, info)
+
+**\-O**, **\-\-only**=_PART_
+:   Scan only these parts, comma-separated (procs, services, users, logs, programs, storage, resources, updates, security)
+
+**\-o**, **\-\-open**
+:   Write the HTML report and open it
+
+**\-R**, **\-\-report**
+:   Print the full report of saved results (no scan)
+
+**\-r**, **\-\-rescan**
+:   Scan now even if saved results are fresh
+
+**\-s**, **\-\-summary**
+:   Print the header and summary statistics only (no scan)
+
+Examples:
+
+```
+audit system
+    The saved system results while they are fresh, else a new scan
+audit system -r
+    Scan again now, whatever the age of the saved results
+audit system -l -m warning
+    One line per warning or worse, plus the inventory, without scanning
+audit system -r -O logs,services
+    Scan only the logs and services again
+```
+
+### audit todo
+
+List and update the tasks scans create.
+
+**audit** **todo** \[switches\]
+
+**audit** **todo** _COMMAND_ \[switches\]
+
+**\-a**, **\-\-all**
+:   Include closed tasks (done, won't do, resolved)
+
+**\-C**, **\-\-cmd**=_COMMAND_
+:   Only tasks of this command (system, environment, packages, repos, files, backups, containers, configs, scripts, history, ai)
+
+**\-f**, **\-\-find**=_TEXT_
+:   Only tasks whose title, key or note contains this text
+
+**\-F**, **\-\-fzf**
+:   Browse and change tasks in fzf (implies -i; default: tui.interface)
+
+**\-H**, **\-\-html**
+:   Write the searchable tasks page (tasks.html in the report directory)
+
+**\-i**, **\-\-interactive**
+:   Browse and change tasks in a terminal UI
+
+**\-j**, **\-\-json**
+:   Print tasks as JSON
+
+**\-N**, **\-\-new**
+:   Only open tasks the last scan of their command created
+
+**\-o**, **\-\-open**
+:   Like \-\-html, then open it; with \-\-serve, open the live page
+
+**\-P**, **\-\-port**=_PORT_
+:   Port for \-\-serve (default: any free port)
+
+**\-p**, **\-\-priority**=_PRIORITY_
+:   Only these priorities, comma-separated (high, medium, low, suggestion)
+
+**\-s**, **\-\-serve**
+:   Serve the tasks page on 127.0.0.1, saving status and note changes
+
+**\-S**, **\-\-status**=_STATUS_
+:   Only these statuses, comma-separated (open, in-progress, done, wont-do, resolved)
+
+Examples:
+
+```
+audit todo
+    The open and in-progress tasks
+audit todo -C packages -p high,medium
+    The high and medium tasks of audit packages
+audit todo -i
+    Browse and change tasks in a terminal UI
+audit todo -s -o
+    Serve the tasks page on 127.0.0.1 and open it
+```
+
+### audit todo add
+
+Add a task by hand.
+
+**audit** **todo** **add** _TITLE_ ... \[switches\]
+
+_TITLE_
+:   The task's title
+
+**\-C**, **\-\-cmd**=_COMMAND_
+:   File the task under this command (system, environment, packages, repos, files, backups, containers, configs, scripts, history, ai; default: manual)
+
+**\-H**, **\-\-hint**=_TEXT_
+:   How to do it
+
+**\-N**, **\-\-note**=_TEXT_
+:   A note
+
+**\-p**, **\-\-priority**=_PRIORITY_
+:   The task's priority (high, medium, low, suggestion; default: medium)
+
+Examples:
+
+```
+audit todo add split the aliases file -p low -C environment
+    A low-priority task under environment
+audit todo add 'renew the backup disk' -N 'before March'
+    A medium task with a note
+```
+
+### audit todo explain
+
+Ask the AI why a task's problem happens and how to fix it.
+
+**audit** **todo** **explain** _ID_ \[switches\]
+
+_ID_
+:   A task's ID, from audit todo
+
+**\-A**, **\-\-ai-refresh**
+:   Ask again instead of using the cached answer
+
+**\-j**, **\-\-json**
+:   Print the answer as JSON
+
+**\-L**, **\-\-level**=_LEVEL_
+:   Analysis level (brief, standard, deep; default: ai.analysis\_level)
+
+Examples:
+
+```
+audit todo explain 675
+    Why task 675's problem happens and how to fix it
+audit todo explain 675 -L deep -A
+    Ask again, at length
+```
+
+### audit todo fix
+
+Fix a task in an interactive AI session, then rescan to check it.
+
+**audit** **todo** **fix** _ID_ \[switches\]
+
+_ID_
+:   A task's ID, from audit todo
+
+Examples:
+
+```
+audit todo fix 675
+    Fix task 675 in an AI session, then rescan its command
+```
+
+### audit todo note
+
+Set a task's note (an empty TEXT clears it).
+
+**audit** **todo** **note** _ID_ _TEXT_ ... \[switches\]
+
+_ID_
+:   A task's ID, from audit todo
+
+_TEXT_
+:   The note; empty clears it
+
+Examples:
+
+```
+audit todo note 675 waiting for the upstream fix
+    Set task 675's note
+audit todo note 675 ''
+    Clear it
+```
+
+### audit todo rm
+
+Delete a task added by hand.
+
+**audit** **todo** **rm** _ID_ \[switches\]
+
+_ID_
+:   The ID of a task added by hand
+
+Examples:
+
+```
+audit todo rm 675
+    Delete task 675, if it was added by hand
+```
+
+### audit todo set
+
+Change a task's status (open, in-progress, done, wont-do, resolved).
+
+**audit** **todo** **set** _ID_ _STATUS_ \[switches\]
+
+_ID_
+:   A task's ID, from audit todo
+
+_STATUS_
+:   Its new status
+
+**open**
+:   Not started
+
+**in-progress**
+:   Being worked on
+
+**done**
+:   Fixed by you
+
+**wont-do**
+:   Closed on purpose: stays closed across rescans
+
+**resolved**
+:   Closed by a rescan that no longer finds the problem
+
+**\-N**, **\-\-note**=_TEXT_
+:   Also set the task's note
+
+Examples:
+
+```
+audit todo set 675 in-progress
+    Mark task 675 in progress
+audit todo set 675 done -N 'fixed in dotfiles'
+    Mark it done, with a note
+audit todo set 675 wont-do
+    A won't-do task stays closed across rescans
+```
+
+### audit todo show
+
+Show every field of a task.
+
+**audit** **todo** **show** _ID_ \[switches\]
+
+_ID_
+:   A task's ID, from audit todo
+
+**\-j**, **\-\-json**
+:   Print the task as JSON
+
+**\-l**, **\-\-lines**
+:   Print only the detail lines (FILE:LINE: message for lint tasks)
+
+Examples:
+
+```
+audit todo show 675
+    Every field of task 675
+audit todo show 672 -l
+    Only its FILE:LINE: message lines, for vim -q
+```
+
+<!-- end command reference -->
+
 # GLOBAL OPTIONS
 
 **-c**, **\-\-config** _file_

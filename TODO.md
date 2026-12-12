@@ -13,9 +13,22 @@ suggestions describe proposed behavior rather than existing guarantees.
 
 Reviewed: 2026-12-10
 
-## Help format (2026-12-12)
+## Completion follow-ups
 
-- [ ] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12)
+- [ ] **Complete operands from audit's own data.** (p3) [feature] (added 2026-12-12)
+  The zsh completion offers the literal values of the help spec, but operands that come from the
+  database get only a message: task IDs (`todo show|set|note|rm|explain|fix ID`), package names
+  (`packages info|tag|update|registry`), repos (`repos info|tag|sync`), scripts (`scripts info|describe`),
+  tags (`packages -t`, `repos -t`), run IDs (`history runs diff`) and history backups
+  (`history backups restore`). Each needs a fast read-only lookup (cobra's `__complete`, or the
+  sqlite3 command at Tab time as musicman does), a summary per item and something to preview;
+  `todo --cmd` could also offer `manual`.
+
+## Completed
+
+### Help format (2026-12-12) (completed 2026-12-12)
+
+- [x] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:11)
   `audit`: the "--help format" and its "Completion data" rule in `~/.claude/CLAUDE.md` (settled with
   the musicman and fzf-tab sessions, 2026-12-11/12; fzf-tab's list and previews read it):
   - `--help`, `SUB --help`, `-h` and `help SUB` the same text: line 1 `NAME [SUB] - summary` (at most
@@ -34,8 +47,6 @@ Reviewed: 2026-12-10
     its explanation at indent 6; fzf-tab's examples group offers them as completions.
   When it lands, `~/.shell`'s `ftb_help_preview_commands` (zsh/plugin-configs/fzf-tab.zsh) gets
   `audit`, so fzf-tab previews their help.
-
-## Completed
 
 ### Tips (completed 2026-12-10)
 

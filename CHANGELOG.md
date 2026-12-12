@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Help in one layout for every command (help-format v1): a line with the command and its summary, then Usage, Description, Commands, Arguments, Switches (each switch's values and default last, in parentheses), Examples and See also; colored on a terminal or with `CLICOLOR_FORCE`, wrapped to `FZF_PREVIEW_COLUMNS` or `COLUMNS`. `COMMAND --help`, `-h` and `audit help COMMAND` print the same text.
+- `audit help TOPIC`: a page for each value a switch or an argument takes (`audit help warning`, `audit help uv`, `audit help wont-do`) and for each kind of value (`audit help severity`).
+- `audit completion zsh` is written from the help's spec: commands and switches in groups of their own, each described, the values of switches and arguments offered with their summaries, and a context per subcommand (`complete:audit-packages-update:`) for fzf-tab's previews. bash, fish and powershell completion offer the same values.
+- `audit manpage` prints the man page, with a COMMAND REFERENCE written from the help's spec; `-m` prints its Markdown source. `just install` installs the man page and the bash completion; `just docs` rewrites the generated parts of `man/audit.1.md` and `README.md`.
+
+### Changed
+
+- `audit help nosuch` and `audit COMMAND nosuch --help` fail instead of printing a help.
+- Shorter summaries for `containers`, `containers clean`, `packages outdated`, `history runs fixes` and `todo rm`.
+
 ## [0.75.0] - 2026-12-10
 
 ### Added

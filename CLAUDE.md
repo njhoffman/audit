@@ -15,7 +15,7 @@ Roadmap, open issues and proposals live in `TODO.md`; every open item carries an
 - `just lint` — `golangci-lint` (v2; goimports local prefix `github.com/njhoffman/audit`).
 - `just test` — `go test -race -count=1 ./...`. Renderer: `just test gotestsum|gotestfmt|tparse`.
 - `just test-one ./internal/config TestLoad` — one test.
-- `just manpage` — render `man/audit.1` from `man/audit.1.md`.
+- `just docs` — rewrite the parts of `man/audit.1.md` (COMMAND REFERENCE) and `README.md` (`audit --help`) written from the help spec; `TestDocs*` fail while they are stale. `just manpage` — run it, then render `man/audit.1` with `audit manpage`.
 - The justfile exports `GOTOOLCHAIN=auto`: go.mod's `toolchain` line (go1.27.5) is downloaded on first use when the installed Go is older. `go 1.26.0` stays the language version so golangci-lint (built with go1.26) can lint it.
 - `just vuln` runs govulncheck (needs network); CI runs it too.
 - Pre-commit gate: `just check` (gofmt check, lint, test, build).
@@ -75,4 +75,5 @@ A new scanning command implements `core.Scanner` (and `core.Owner` if it support
 - Never persist raw shell xtrace output; it echoes variable values. Keep file paths only.
 - A new config key goes in `defaults()`, the `Template` (with a comment) and `validate()` if it has a range; `TestTemplateMatchesDefaults` fails if the template drifts.
 - When adding or changing a command or flag, update `man/audit.1.md`, `README.md` and `CHANGELOG.md` in the same change.
+- Help is help-format v1 (`~/.claude/CLAUDE.md`), written by `cmd/audit/cmd/help.go` from the cobra tree plus `helpspec.go` (usage overrides, argument descriptions, 2 to 5 examples per command, see also) and `helptopics.go` (value sets: the literal values a switch or argument takes, each with a summary and an `audit help VALUE` page). The zsh completion (`completion.go`), cobra's `__complete` values (bash, fish) and the man page's COMMAND REFERENCE (`manpage.go`) come from the same spec. A new command needs its `cmdSpecs` entry (examples are parsed against the command tree by the tests); a switch that takes fixed values needs its `flagValueSets` entry. Summaries (`Short`) stay at most 70 characters with no final period.
 - Versioning is semver through git tags (`vX.Y.Z`; the binary reports `git describe`). After each finished feature or fix is committed, cut a release with `just release --no-push` so every update is tagged locally; the owner pushes commits and tags in batches (`git push --atomic --no-follow-tags origin main vX.Y.Z ...`, at most three tags per push so each fires its GitHub release build; `push.followTags` is on, so without `--no-follow-tags` every unpushed tag goes at once and no build runs). Report how many commits and tags are unpushed instead of pushing.

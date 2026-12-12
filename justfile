@@ -14,10 +14,6 @@ commit := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
 date := `date -u +%Y-%m-%dT%H:%M:%SZ`
 ldflags := "-s -w -X " + pkg + "/internal/version.Version=" + version + " -X " + pkg + "/internal/version.Commit=" + commit + " -X " + pkg + "/internal/version.Date=" + date
 
-# Pinned go-md2man version. Bump deliberately; reproducible builds matter
-# more here than chasing latest.
-md2man_version := "v2.0.4"
-
 test_flags := "-race -count=1"
 
 # List the recipes.
@@ -44,9 +40,13 @@ build:
 run *args: build
     ./{{ bin_dir }}/{{ binary }} {{ args }}
 
-# go install the binary.
+# go install the binary, then its man page and bash completion. The zsh
+# completion is `audit completion zsh` (~/.shell generates it from there).
 install:
     go install -trimpath -ldflags '{{ ldflags }}' ./cmd/{{ binary }}
+    mkdir -p "$HOME/.local/share/man/man1" "${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"
+    "$(go env GOPATH)/bin/{{ binary }}" manpage > "$HOME/.local/share/man/man1/{{ binary }}.1"
+    "$(go env GOPATH)/bin/{{ binary }}" completion bash > "${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/{{ binary }}"
 
 # ~/.shell's test-progress shows the run live and keeps it (~/.local/state/test-progress);
 # without it, the plain runner
@@ -97,9 +97,15 @@ fmt-check:
       exit 1
     fi
 
-# Render man/audit.1 from man/audit.1.md.
-manpage:
-    go run github.com/cpuguy83/go-md2man/v2@{{ md2man_version }} -in man/audit.1.md -out man/audit.1
+# Rewrite the parts of man/audit.1.md and README.md written from the help
+# spec (the tests fail while they are out of date).
+docs:
+    AUDIT_UPDATE_DOCS=1 go test -count=1 -run '^TestDocs' ./cmd/audit/cmd
+
+# Render man/audit.1 from man/audit.1.md, its command reference written
+# from the help spec.
+manpage: docs
+    go run ./cmd/{{ binary }} manpage > man/audit.1
     @echo "wrote man/audit.1 (preview: man -l man/audit.1)"
 
 # Remove build artifacts.

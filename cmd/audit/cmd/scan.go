@@ -15,7 +15,6 @@ import (
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/render"
 	"github.com/njhoffman/audit/internal/run"
-	"github.com/njhoffman/audit/internal/system"
 )
 
 // scanFlags are shared by every scanning command.
@@ -63,8 +62,8 @@ func (f *scanFlags) register(c *cobra.Command) {
 	fl.BoolVarP(&f.open, "open", "o", false, "write the HTML report and open it")
 	fl.BoolVarP(&f.ai, "ai", "a", false, "add an AI review through the AI CLI (ai.provider; cached per result set)")
 	fl.BoolVarP(&f.aiRefresh, "ai-refresh", "A", false, "like --ai, but ask again instead of using the cache")
-	fl.VarP((*levelValue)(&f.level), "level", "L", "AI analysis level: brief, standard or deep (default from config)")
-	fl.StringVarP(&f.minSeverity, "min-severity", "m", "", "hide findings below this severity (critical, error, warning, notice, info)")
+	fl.VarP((*levelValue)(&f.level), "level", "L", "AI analysis level (default ai.analysis_level)")
+	fl.StringVarP(&f.minSeverity, "min-severity", "m", "", "hide findings below this severity")
 	fl.StringVarP(&f.check, "check", "k", "", "show only findings whose check id starts with this prefix")
 	fl.BoolVarP(&f.diff, "diff", "w", false, "show what changed since the previous run: findings added, resolved and changed in severity (no scan unless --rescan)")
 	c.MarkFlagsMutuallyExclusive("report", "list", "summary", "json")
@@ -275,7 +274,7 @@ programs (nginx, apache, sshd, postgres, docker, cron).
 Results are saved. Without --rescan, saved results younger than the stale
 warn threshold are shown instead of scanning again.`,
 		func(context.Context) (core.Scanner, error) { return a.systemScanner(splitList(only)) }, nil)
-	c.Flags().StringSliceVarP(&only, "only", "O", nil, "scan only these parts: "+strings.Join(system.Kinds, ", "))
+	c.Flags().StringSliceVarP(&only, "only", "O", nil, "scan only these parts, comma-separated")
 	return c
 }
 

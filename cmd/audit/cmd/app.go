@@ -54,7 +54,9 @@ type globalFlags struct {
 type app struct {
 	// helper marks fzf's callbacks, which run on every keypress: they skip
 	// startup warnings that would land in fzf's preview.
-	helper  bool
+	helper bool
+	// helpErr is an unknown subcommand --help was asked of.
+	helpErr error
 	flags   globalFlags
 	out     io.Writer
 	errOut  io.Writer

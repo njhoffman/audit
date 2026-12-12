@@ -46,7 +46,7 @@ last fetch, which the list shows. --tag, --find, --owner, --dirty and
 	fl := c.Flags()
 	fl.StringSliceVarP(&q.Tags, "tag", "t", nil, "list only repos with all of these tags (implies --list)")
 	fl.StringVarP(&q.Find, "find", "f", "", "list only repos whose path, name or description contains this text (implies --list)")
-	fl.StringVarP(&q.Owner, "owner", "O", "", "list only repos of this owner, or mine / others (implies --list)")
+	fl.StringVarP(&q.Owner, "owner", "O", "", "list only repos of this owner, or mine or others (implies --list)")
 	fl.BoolVarP(&q.Dirty, "dirty", "d", false, "list only repos with local work: changes, untracked files, stashes or unpushed commits (implies --list)")
 	fl.BoolVarP(&q.Outdated, "outdated", "u", false, "list only repos behind their upstream (implies --list)")
 	f.impliesList = func() bool { return !q.Empty() }

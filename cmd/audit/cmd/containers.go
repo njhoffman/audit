@@ -16,7 +16,7 @@ import (
 )
 
 func newContainersCmd(a *app) *cobra.Command {
-	c, _ := scanCommand(a, "containers", "Check docker and podman for leftovers: dangling images, unused volumes, old containers",
+	c, _ := scanCommand(a, "containers", "Check docker and podman for old containers, images and volumes",
 		`Ask each installed container engine (containers.engines: docker, podman)
 for its objects, with listing commands only. Findings: containers stopped
 and created longer than containers.stopped_after ago (30 days), dangling
@@ -68,7 +68,7 @@ func newContainersCleanCmd(a *app) *cobra.Command {
 	var f containersCleanFlags
 	c := &cobra.Command{
 		Use:   "clean [name...]",
-		Short: "Remove the stopped containers and dangling images audit containers found",
+		Short: "Remove the stopped containers and dangling images that scans found",
 		Long: `Plan removing what the saved containers results reported: containers
 stopped and created longer than containers.stopped_after ago, and dangling
 images; with --volumes also the volumes no container uses (left out by

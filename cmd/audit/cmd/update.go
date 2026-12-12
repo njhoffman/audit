@@ -106,7 +106,7 @@ tasks follow, and a failed attempt is noted on the package's outdated task.`,
 		},
 	}
 	fl := c.Flags()
-	fl.StringSliceVarP(&f.managers, "manager", "M", nil, "update only these managers: "+strings.Join(packages.Names(), ", "))
+	fl.StringSliceVarP(&f.managers, "manager", "M", nil, "update only these managers, comma-separated")
 	fl.BoolVarP(&f.system, "system", "S", false, "include apt, snap and flatpak (--system=false leaves them out; default packages.system_managers)")
 	fl.BoolVarP(&f.dryRun, "dry-run", "N", false, "print the plan and the commands it would run, then stop")
 	fl.BoolVarP(&f.yes, "yes", "y", false, "update without asking")
@@ -115,7 +115,7 @@ tasks follow, and a failed attempt is noted on the package's outdated task.`,
 	fl.BoolVarP(&f.last, "last", "L", false, "show the last update and its errors; update nothing")
 	fl.BoolVarP(&f.json, "json", "j", false, "print the plan (with --dry-run) or the update as JSON")
 	fl.BoolVarP(&f.explain, "explain", "e", false, "ask the AI why the failed updates failed (with --last, the last update's)")
-	fl.StringSliceVarP(&f.gaps, "gap", "g", nil, "update only packages this far behind: patch, minor, major, update or all (major implies --major)")
+	fl.StringSliceVarP(&f.gaps, "gap", "g", nil, "update only packages this far behind (major implies --major)")
 	fl.BoolVarP(&f.all, "all", "a", false, "update every package the filters match, major releases included")
 	fl.BoolVarP(&f.pick, "pick", "p", false, "choose the packages to update in fzf from the outdated list (filtered by --manager and --gap)")
 	c.MarkFlagsMutuallyExclusive("pick", "last")

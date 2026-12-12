@@ -77,7 +77,7 @@ keep scans offline); the saved views only read the cache and show its age. --tag
 	sf, cmd = f, c
 	fl := c.Flags()
 	fl.BoolVarP(&system, "system", "S", false, "include apt, snap and flatpak in this scan (--system=false leaves them out; default packages.system_managers)")
-	fl.StringSliceVarP(&managers, "manager", "M", nil, "inventory only these managers: "+strings.Join(packages.Names(), ", "))
+	fl.StringSliceVarP(&managers, "manager", "M", nil, "inventory only these managers, comma-separated")
 	fl.StringSliceVarP(&q.Tags, "tag", "t", nil, "list only packages with all of these tags (repeatable; implies --list)")
 	fl.StringVarP(&q.Find, "find", "f", "", "list only packages whose name, description or executables contain this text (implies --list)")
 	fl.BoolVarP(&q.Outdated, "outdated", "u", false, "list only packages behind their latest release (implies --list)")
@@ -350,7 +350,7 @@ removed with audit packages tag -d are not put back without --ai-retag.`,
 		},
 	}
 	fl := c.Flags()
-	fl.StringSliceVarP(&managers, "manager", "M", nil, "look up only these managers: "+strings.Join(packages.Names(), ", "))
+	fl.StringSliceVarP(&managers, "manager", "M", nil, "look up only these managers, comma-separated")
 	fl.BoolVarP(&force, "force", "F", false, "look everything up, ignoring the age of cached entries")
 	fl.BoolVarP(&aiTags, "ai-tags", "a", false, "tag untagged packages through the AI CLI (ai.provider)")
 	fl.BoolVarP(&aiRetag, "ai-retag", "A", false, "like --ai-tags, but tag every package again")

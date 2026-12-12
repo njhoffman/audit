@@ -6,9 +6,10 @@ before:
   hooks:
     # Fail on an untidy go.mod/go.sum instead of changing the tree mid-release.
     - go mod tidy -diff
-    # Render the manpage so it can be packaged into the archive. Uses the
-    # same go-md2man path as `just manpage`.
-    - go run github.com/cpuguy83/go-md2man/v2@v2.0.4 -in man/audit.1.md -out man/audit.1
+    # Render the manpage so it can be packaged into the archive, the way
+    # `just manpage` does: audit manpage, its command reference written from
+    # the help spec.
+    - sh -c "go run ./cmd/audit manpage > man/audit.1"
 
 builds:
   - id: audit

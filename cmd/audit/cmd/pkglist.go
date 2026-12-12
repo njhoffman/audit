@@ -132,8 +132,8 @@ audit packages update --pick picks from the same list in fzf.`,
 // register adds the filter flags; verb says what the list is for.
 func (f *listFlags) register(c *cobra.Command, verb string) {
 	fl := c.Flags()
-	fl.StringSliceVarP(&f.managers, "manager", "M", nil, verb+" only these managers' packages: "+strings.Join(packages.Names(), ", "))
-	fl.StringSliceVarP(&f.gaps, "gap", "g", nil, verb+" only packages this far behind: patch, minor, major, update or all (implies --outdated)")
+	fl.StringSliceVarP(&f.managers, "manager", "M", nil, verb+" only these managers' packages, comma-separated")
+	fl.StringSliceVarP(&f.gaps, "gap", "g", nil, verb+" only packages this far behind (implies --outdated)")
 	if verb == "list" {
 		fl.BoolVarP(&f.outdated, "outdated", "u", false, "list only packages behind their latest release")
 		fl.StringVarP(&f.find, "find", "f", "", "list only packages whose name, description or executables contain this text")
