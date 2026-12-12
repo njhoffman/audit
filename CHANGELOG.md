@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-12
+
 ### Added
 
 - Help in one layout for every command (help-format v1): a line with the command and its summary, then Usage, Description, Commands, Arguments, Switches (each switch's values and default last, in parentheses), Examples and See also; colored on a terminal or with `CLICOLOR_FORCE`, wrapped to `FZF_PREVIEW_COLUMNS` or `COLUMNS`. `COMMAND --help`, `-h` and `audit help COMMAND` print the same text.
