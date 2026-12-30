@@ -32,6 +32,10 @@ type scanFlags struct {
 	minSeverity string
 	check       string
 	diff        bool
+	// fzf prints the line items for fzf; fzfItems gives a command's
+	// inventory items, the findings are used without it.
+	fzf      bool
+	fzfItems func(ctx context.Context, r *run.Run) (fzfItems, error)
 	// impliesList, when set and true, turns a plain run into --list (the
 	// packages query flags).
 	impliesList func() bool
@@ -66,7 +70,11 @@ func (f *scanFlags) register(c *cobra.Command) {
 	fl.StringVarP(&f.minSeverity, "min-severity", "m", "", "hide findings below this severity")
 	fl.StringVarP(&f.check, "check", "k", "", "show only findings whose check id starts with this prefix")
 	fl.BoolVarP(&f.diff, "diff", "w", false, "show what changed since the previous run: findings added, resolved and changed in severity (no scan unless --rescan)")
+	fl.BoolVarP(&f.fzf, "fzf", "z", false, "print the list's items for fzf: ref, tab, colored row (no scan)")
 	c.MarkFlagsMutuallyExclusive("report", "list", "summary", "json")
+	for _, other := range []string{"report", "summary", "json", "diff"} {
+		c.MarkFlagsMutuallyExclusive("fzf", other)
+	}
 	c.MarkFlagsMutuallyExclusive("diff", "report", "list", "summary")
 }
 
@@ -74,7 +82,7 @@ func (f *scanFlags) mode() core.Mode {
 	switch {
 	case f.rescan:
 		return core.Rescan
-	case f.report || f.list || f.summary || f.json || f.diff:
+	case f.report || f.list || f.summary || f.json || f.diff || f.fzf:
 		return core.SavedOnly
 	}
 	return core.Auto
@@ -99,7 +107,7 @@ func (a *app) scanNeeded(ctx context.Context, command string, f *scanFlags) (boo
 	switch {
 	case f.rescan:
 		return true, nil
-	case f.report || list || f.summary || f.json || f.diff:
+	case f.report || list || f.summary || f.json || f.diff || f.fzf:
 		return false, nil
 	}
 	r, err := a.engine.Saved(ctx, command, "")
@@ -199,6 +207,9 @@ func (a *app) runScan(ctx context.Context, s core.Scanner, f *scanFlags, view vi
 
 	if f.diff {
 		return a.printDiff(ctx, r, flt, f.json)
+	}
+	if f.fzf {
+		return a.fzfRun(ctx, r, f, flt)
 	}
 	if f.json {
 		shown := *r

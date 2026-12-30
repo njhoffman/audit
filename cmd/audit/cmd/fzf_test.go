@@ -67,8 +67,8 @@ func TestFzfHelperLinesAndState(t *testing.T) {
 
 func TestFzfFlagNeedsTerminal(t *testing.T) {
 	env(t)
-	if r := runArgs(t, "todo", "--fzf"); r.e == nil || !strings.Contains(r.e.Error(), "needs a terminal") {
-		t.Errorf("todo --fzf without a terminal: %v", r.e)
+	if r := runArgs(t, "todo", "-i", "--fzf"); r.e == nil || !strings.Contains(r.e.Error(), "needs a terminal") {
+		t.Errorf("todo -i --fzf without a terminal: %v", r.e)
 	}
 	if r := runArgs(t, "--fzf"); r.e != nil || !strings.Contains(r.out, "system") {
 		t.Errorf("bare audit --fzf without a terminal prints the summary: %v %q", r.e, r.out)

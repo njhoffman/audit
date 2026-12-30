@@ -44,18 +44,7 @@ runs BEGIN blocks.
 			if err := json.Unmarshal(r.Data, &d); err != nil {
 				return fmt.Errorf("read scripts data: %w", err)
 			}
-			var rows [][]string
-			for _, s := range d.Scripts {
-				if find != "" && !strings.Contains(strings.ToLower(s.Path+" "+s.Description), strings.ToLower(find)) {
-					continue
-				}
-				issues := "-"
-				if s.Issues > 0 {
-					issues = fmt.Sprint(s.Issues)
-				}
-				rows = append(rows, []string{s.Name, s.Lang, issues, s.Description, shortPath(filepath.Dir(s.Path), a.env.Home)})
-			}
-			p.Table([]string{"SCRIPT", "LANG", "ISSUES", "DESCRIPTION", "DIR"}, rows)
+			drawScripts(p, matching(d.Scripts, find), a.env.Home)
 			return nil
 		})
 	c.Flags().StringVarP(&find, "find", "f", "", "list only scripts whose path or description contains this text (implies --list)")
@@ -65,8 +54,44 @@ runs BEGIN blocks.
 		err := json.Unmarshal(r.Data, &d)
 		return d, err
 	}
+	f.fzfItems = func(_ context.Context, r *run.Run) (fzfItems, error) {
+		var d scripts.Data
+		if err := json.Unmarshal(r.Data, &d); err != nil {
+			return fzfItems{}, fmt.Errorf("read scripts data: %w", err)
+		}
+		ss := matching(d.Scripts, find)
+		out := fzfItems{draw: func(p *render.Printer) { drawScripts(p, ss, a.env.Home) }}
+		for _, s := range ss {
+			out.refs = append(out.refs, s.Path)
+		}
+		return out, nil
+	}
 	c.AddCommand(newScriptsDescribeCmd(a), newScriptsInfoCmd(a))
 	return c
+}
+
+// matching are the scripts whose path or description contains find.
+func matching(ss []scripts.Script, find string) []scripts.Script {
+	find = strings.ToLower(find)
+	var out []scripts.Script
+	for _, s := range ss {
+		if strings.Contains(strings.ToLower(s.Path+" "+s.Description), find) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func drawScripts(p *render.Printer, ss []scripts.Script, home string) {
+	rows := make([][]string, len(ss))
+	for i, s := range ss {
+		issues := "-"
+		if s.Issues > 0 {
+			issues = fmt.Sprint(s.Issues)
+		}
+		rows[i] = []string{s.Name, s.Lang, issues, s.Description, shortPath(filepath.Dir(s.Path), home)}
+	}
+	p.Table([]string{"SCRIPT", "LANG", "ISSUES", "DESCRIPTION", "DIR"}, rows)
 }
 
 func (a *app) scriptsScanner() *core.ScriptsScanner {

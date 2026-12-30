@@ -10,13 +10,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/spf13/cobra"
 
 	"github.com/njhoffman/audit/internal/core"
 	"github.com/njhoffman/audit/internal/packages"
 	"github.com/njhoffman/audit/internal/render"
+	"github.com/njhoffman/audit/internal/run"
 )
 
 // listFlags select the packages audit packages list and update --pick show.
@@ -71,7 +71,7 @@ func (a *app) listItems(ctx context.Context, q packages.Query) ([]packages.Item,
 
 func newPackagesListCmd(a *app) *cobra.Command {
 	var f listFlags
-	var tsv, asJSON, rescan bool
+	var tsv, fzfLines, asJSON, rescan bool
 	c := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
@@ -83,7 +83,8 @@ system manager's update amber) and how long ago it was released.
 
 --manager and --gap filter the list (--gap implies --outdated); --tsv prints
 tab-separated lines for fzf, fzx and scripts: ref (manager:name), manager,
-name, version, latest, gap, then the colored row. --rescan scans first.
+name, version, latest, gap, then the colored row. --fzf prints only the ref
+and the row. --rescan scans first.
 audit packages update --pick picks from the same list in fzf.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -96,10 +97,10 @@ audit packages update --pick picks from the same list in fzf.`,
 			}
 			ctx := c.Context()
 			if rescan {
-				if err := a.askSystem(asJSON || tsv); err != nil {
+				if err := a.askSystem(asJSON || tsv || fzfLines); err != nil {
 					return err
 				}
-				if _, err := a.scanOne(ctx, packages.Command, a.progress(!asJSON && !tsv), false); err != nil {
+				if _, err := a.scanOne(ctx, packages.Command, a.progress(!asJSON && !tsv && !fzfLines), false); err != nil {
 					return err
 				}
 			}
@@ -113,8 +114,14 @@ audit packages update --pick picks from the same list in fzf.`,
 					items = []packages.Item{}
 				}
 				return a.writeJSON(items)
+			case fzfLines:
+				return a.writeFzf(packageFzf(items))
 			case tsv:
-				return writeLines(a.out, a.packageLines(items))
+				lines, err := a.packageLines(items)
+				if err != nil {
+					return err
+				}
+				return writeLines(a.out, lines)
 			}
 			a.printer().PackageList(items)
 			return nil
@@ -123,9 +130,10 @@ audit packages update --pick picks from the same list in fzf.`,
 	f.register(c, "list")
 	fl := c.Flags()
 	fl.BoolVarP(&tsv, "tsv", "T", false, "print tab-separated lines: ref, manager, name, version, latest, gap, colored row")
+	fl.BoolVarP(&fzfLines, "fzf", "z", false, "print the packages for fzf: ref, tab, colored row")
 	fl.BoolVarP(&asJSON, "json", "j", false, "print the packages as JSON")
 	fl.BoolVarP(&rescan, "rescan", "r", false, "scan the packages first")
-	c.MarkFlagsMutuallyExclusive("tsv", "json")
+	c.MarkFlagsMutuallyExclusive("tsv", "json", "fzf")
 	return c
 }
 
@@ -143,29 +151,42 @@ func (f *listFlags) register(c *cobra.Command, verb string) {
 
 // packageLines are items as tab-separated lines, the last field the row as
 // the list prints it (colored, columns aligned across the lines).
-func (a *app) packageLines(items []packages.Item) []string {
-	// Colored even through a pipe (fzf and fzx read these with --ansi),
-	// unless colors are off by flag, NO_COLOR or no_color.
-	var buf bytes.Buffer
-	profile := colorprofile.ANSI256
-	if a.flags.noColor || os.Getenv("NO_COLOR") != "" || (a.cfg != nil && a.cfg.NoColor) {
-		profile = colorprofile.NoTTY
+func (a *app) packageLines(items []packages.Item) ([]string, error) {
+	rows, err := a.tableRows(len(items), func(p *render.Printer) { p.PackageList(items) })
+	if err != nil {
+		return nil, err
 	}
-	p := render.NewProfile(&buf, profile, 0)
-	p.Now = timeNow
-	p.PackageList(items)
-	rows := strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")
 	out := make([]string, 0, len(items))
 	for i, it := range items {
-		row := ""
-		if i+1 < len(rows) {
-			row = rows[i+1] // after the header
-		}
 		latest, _ := packages.LatestCells(it, timeNow())
 		out = append(out, strings.Join([]string{it.Manager + ":" + it.Name, it.Manager, it.Name, it.VersionKey(),
-			ansi.Strip(latest), string(it.Gap), row}, "\t"))
+			ansi.Strip(latest), string(it.Gap), rows[i]}, "\t"))
+	}
+	return out, nil
+}
+
+// packageFzf are items as fzf lines, by manager:name.
+func packageFzf(items []packages.Item) fzfItems {
+	out := fzfItems{draw: func(p *render.Printer) { p.PackageList(items) }}
+	for _, it := range items {
+		out.refs = append(out.refs, it.Manager+":"+it.Name)
 	}
 	return out
+}
+
+// packageFzfItems lists the run's packages that q keeps for --fzf.
+func (a *app) packageFzfItems(q *packages.Query) func(context.Context, *run.Run) (fzfItems, error) {
+	return func(ctx context.Context, r *run.Run) (fzfItems, error) {
+		as, err := a.annotated(ctx, r, *q)
+		if err != nil {
+			return fzfItems{}, fmt.Errorf("load packages: %w", err)
+		}
+		var items []packages.Item
+		for _, an := range as {
+			items = append(items, an.Items...)
+		}
+		return packageFzf(items), nil
+	}
 }
 
 // pickPackages lets the user choose among items in fzf (tab marks
@@ -178,7 +199,10 @@ func (a *app) pickPackages(ctx context.Context, items []packages.Item) ([]packag
 	if err != nil {
 		return nil, errors.New("--pick needs fzf on PATH")
 	}
-	lines := a.packageLines(items)
+	lines, err := a.packageLines(items)
+	if err != nil {
+		return nil, err
+	}
 	header := "tab marks several, enter updates the marked (or the current) ones, esc cancels"
 	args := []string{"--multi", "--ansi", "--no-sort", "--delimiter", "\t", "--with-nth", "7", "--header", header,
 		"--bind", "ctrl-f:page-down,ctrl-b:page-up,ctrl-a:select-all",

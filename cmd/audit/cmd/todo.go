@@ -70,7 +70,9 @@ token that every request needs.`,
 				}
 				flt.Statuses = append(flt.Statuses, st)
 			}
-			if interactive || c.Flags().Changed("fzf") && useFzf {
+			// Into a pipe, --fzf is the lines for the reader's own fzf.
+			fzfLines := useFzf && c.Flags().Changed("fzf") && !interactive && !a.interactive()
+			if !fzfLines && (interactive || c.Flags().Changed("fzf") && useFzf) {
 				if a.useFzf(c) {
 					if !a.interactive() {
 						return fmt.Errorf("--fzf needs a terminal")
@@ -104,6 +106,9 @@ token that every request needs.`,
 			}
 			ts = flt.Apply(ts)
 			todo.Sort(ts)
+			if fzfLines {
+				return a.writeFzfTasks(ts)
+			}
 			if asJSON {
 				if ts == nil {
 					ts = []todo.Todo{}
@@ -123,7 +128,7 @@ token that every request needs.`,
 	fl.BoolVarP(&onlyNew, "new", "N", false, "only open tasks the last scan of their command created")
 	fl.BoolVarP(&asJSON, "json", "j", false, "print tasks as JSON")
 	fl.BoolVarP(&interactive, "interactive", "i", false, "browse and change tasks in a terminal UI")
-	fl.BoolVarP(&useFzf, "fzf", "F", false, "browse and change tasks in fzf (implies -i; default tui.interface)")
+	fl.BoolVarP(&useFzf, "fzf", "F", false, "browse and change tasks in fzf (implies -i; default tui.interface); into a pipe, print them for fzf: ID, tab, colored row")
 	fl.BoolVarP(&html, "html", "H", false, "write the searchable tasks page (tasks.html in the report directory)")
 	fl.BoolVarP(&open, "open", "o", false, "like --html, then open it; with --serve, open the live page")
 	fl.BoolVarP(&serve, "serve", "s", false, "serve the tasks page on 127.0.0.1, saving status and note changes")

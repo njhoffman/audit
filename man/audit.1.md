@@ -288,6 +288,9 @@ Check AI tools, MCP servers and AI projects.
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -377,6 +380,9 @@ Check when backups last ran and which paths they cover.
 
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
 
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
@@ -492,6 +498,9 @@ Check config files and find configs of uninstalled programs.
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -593,6 +602,9 @@ Check docker and podman for old containers, images and volumes.
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -688,6 +700,9 @@ Scan shell startup, PATH and environment variables.
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -765,6 +780,9 @@ Show where disk space goes and what can be reclaimed.
 
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
 
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
@@ -934,6 +952,9 @@ Check shell history and show histdb statistics.
 
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
+
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
 
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
@@ -1266,6 +1287,9 @@ Inventory user package managers and check their installs.
 **\-f**, **\-\-find**=_TEXT_
 :   List only packages whose name, description or executables contain this text (implies \-\-list)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -1440,6 +1464,9 @@ List installed packages across managers, with their updates by level.
 **\-f**, **\-\-find**=_TEXT_
 :   List only packages whose name, description or executables contain this text
 
+**\-z**, **\-\-fzf**
+:   Print the packages for fzf: ref, tab, colored row
+
 **\-g**, **\-\-gap**=_GAP_
 :   List only packages this far behind (patch, minor, major, update, all; implies \-\-outdated)
 
@@ -1469,7 +1496,9 @@ audit packages list
 audit packages list -g major,minor -M uv,cargo
     The uv and cargo packages a major or minor release behind
 audit packages list -u -T
-    The outdated packages as tab-separated lines for fzf
+    The outdated packages as tab-separated lines for scripts
+audit packages list -u -z
+    Lines for fzf --ansi -d '\t' --with-nth 2.., each starting with manager:name
 ```
 
 ### audit packages outdated
@@ -1495,6 +1524,9 @@ Check for updates and list the outdated packages with their versions.
 
 **\-F**, **\-\-force**
 :   Rescan and refresh registry versions regardless of cache age
+
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
 
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
@@ -1830,6 +1862,9 @@ Find git repositories and check their state.
 **\-f**, **\-\-find**=_TEXT_
 :   List only repos whose path, name or description contains this text (implies \-\-list)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -1877,6 +1912,8 @@ audit repos -l -m warning
     One line per warning or worse, plus the inventory, without scanning
 audit repos -d
     Only the repos with local work: changes, stashes or unpushed commits
+audit repos -z
+    Lines for fzf --ansi -d '\t' --with-nth 2.., each starting with the repo's path
 ```
 
 ### audit repos info
@@ -2072,6 +2109,9 @@ Describe and check your scripts.
 **\-f**, **\-\-find**=_TEXT_
 :   List only scripts whose path or description contains this text (implies \-\-list)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -2178,6 +2218,9 @@ Scan processes, services, users, logs and program configs.
 **\-w**, **\-\-diff**
 :   Show what changed since the previous run: findings added, resolved and changed in severity (no scan unless \-\-rescan)
 
+**\-z**, **\-\-fzf**
+:   Print the list's items for fzf: ref, tab, colored row (no scan)
+
 **\-H**, **\-\-html**
 :   Write the HTML report and print its path
 
@@ -2239,7 +2282,7 @@ List and update the tasks scans create.
 :   Only tasks whose title, key or note contains this text
 
 **\-F**, **\-\-fzf**
-:   Browse and change tasks in fzf (implies -i; default: tui.interface)
+:   Browse and change tasks in fzf (implies -i; default tui.interface); into a pipe, print them for fzf: ID, tab, colored row
 
 **\-H**, **\-\-html**
 :   Write the searchable tasks page (tasks.html in the report directory)
@@ -2532,6 +2575,9 @@ These apply to **system**, **environment** and **packages**. Without an output o
 **-s**, **\-\-summary**
 :   Print the header and statistics only. Never scans unless **-r** is given.
 
+**-z**, **\-\-fzf**
+:   Print the items of **\-\-list** for fzf(1), without scanning and without a header: a ref, a tab, then the row, aligned and colored even into a pipe (unless **\-\-no-color**, **NO_COLOR** or **no_color** is set). The ref is **manager:name** for **packages**, the path for **repos** and **scripts**, and the finding's key (**command:check:subject**, as **ignore** takes it) for the other commands, or when **\-\-min-severity** or **\-\-check** asks for findings. Read them with **fzf \-\-ansi -d '\\t' \-\-with-nth 2..**, where **{1}** is the ref.
+
 **-j**, **\-\-json**
 :   Print the run as JSON (**{"saved": bool, "run": {...}}**). Never scans unless **-r** is given.
 
@@ -2579,7 +2625,7 @@ These apply to **system**, **environment** and **packages**. Without an output o
 
 With **\-\-json**, **packages** adds the inventory joined with the registry cache and tags (filtered by **-t**, **-f** and **-u**) as **packages**.
 
-**\-\-report**, **\-\-list**, **\-\-summary** and **\-\-json** are mutually exclusive.
+**\-\-report**, **\-\-list**, **\-\-summary** and **\-\-json** are mutually exclusive; **\-\-fzf** goes with **\-\-list** only.
 
 # PACKAGES REGISTRY OPTIONS
 
@@ -2676,7 +2722,7 @@ With **\-\-json**, **packages** adds the inventory joined with the registry cach
 :   Browse and change tasks in a terminal UI, or in fzf when **tui.interface** is **fzf**.
 
 **-F**, **\-\-fzf**
-:   Browse and change tasks in fzf (implies **-i**; see FZF). **\-\-fzf=false** with **-i** opens the terminal UI.
+:   Browse and change tasks in fzf (implies **-i**; see FZF). **\-\-fzf=false** with **-i** opens the terminal UI. When the output is a pipe, prints the tasks for fzf instead: ID, tab, colored row.
 
 # TASKS
 

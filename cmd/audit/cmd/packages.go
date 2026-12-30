@@ -54,7 +54,7 @@ keep scans offline); the saved views only read the cache and show its age. --tag
 					return nil, err
 				}
 				if scans {
-					if err := a.askSystem(sf.json); err != nil {
+					if err := a.askSystem(sf.json || sf.fzf); err != nil {
 						return nil, err
 					}
 				}
@@ -83,6 +83,7 @@ keep scans offline); the saved views only read the cache and show its age. --tag
 	fl.BoolVarP(&q.Outdated, "outdated", "u", false, "list only packages behind their latest release (implies --list)")
 	f.impliesList = func() bool { return !q.Empty() }
 	f.jsonExtra = func(ctx context.Context, r *run.Run) (any, error) { return a.annotated(ctx, r, q) }
+	f.fzfItems = a.packageFzfItems(&q)
 	f.reportFooter = func(ctx context.Context, r *run.Run) (string, error) {
 		as, err := a.annotated(ctx, r, packages.Query{Outdated: true})
 		if err != nil {

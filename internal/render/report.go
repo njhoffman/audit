@@ -461,6 +461,11 @@ func (p *Printer) List(r *run.Run, o ReportOptions) {
 		return
 	}
 	p.println("")
+	p.FindingTable(fs)
+}
+
+// FindingTable prints findings one per row, under a header.
+func (p *Printer) FindingTable(fs []finding.Finding) {
 	rows := make([][]string, len(fs))
 	for i, f := range fs {
 		subject := f.Subject

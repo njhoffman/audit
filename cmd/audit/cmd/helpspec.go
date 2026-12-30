@@ -270,7 +270,8 @@ var cmdSpecs = map[string]cmdSpec{
 		Examples: []helpExample{
 			{"audit packages list", "Every installed package in one table"},
 			{"audit packages list -g major,minor -M uv,cargo", "The uv and cargo packages a major or minor release behind"},
-			{"audit packages list -u -T", "The outdated packages as tab-separated lines for fzf"},
+			{"audit packages list -u -T", "The outdated packages as tab-separated lines for scripts"},
+			{"audit packages list -u -z", "Lines for fzf --ansi -d '\\t' --with-nth 2.., each starting with manager:name"},
 		},
 		SeeAlso: []string{"audit packages update", "audit help gap"},
 	},
@@ -338,7 +339,8 @@ var cmdSpecs = map[string]cmdSpec{
 	},
 	"audit repos": {
 		Examples: scanExamples("repos", "repo",
-			helpExample{"audit repos -d", "Only the repos with local work: changes, stashes or unpushed commits"}),
+			helpExample{"audit repos -d", "Only the repos with local work: changes, stashes or unpushed commits"},
+			helpExample{"audit repos -z", "Lines for fzf --ansi -d '\\t' --with-nth 2.., each starting with the repo's path"}),
 		SeeAlso: []string{"audit repos refresh", "audit repos sync"},
 	},
 	"audit repos info": {

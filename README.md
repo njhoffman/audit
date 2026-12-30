@@ -105,7 +105,7 @@ vim -q <(audit todo show 12 -l) # every file:line of a lint task as a quickfix l
 
 ### Freshness
 
-A bare `audit <command>` reuses saved results younger than the warn threshold (default 24h) and scans otherwise. `--report`, `--list`, `--summary` and `--json` never scan; if nothing is saved they fail with the command to run. `--rescan` always scans. On bare `audit`, `-r` rescans every stale or never-run command (`-a` all of them, `-O` some), `scan.concurrency` at a time after `packages`, then prints the overview.
+A bare `audit <command>` reuses saved results younger than the warn threshold (default 24h) and scans otherwise. `--report`, `--list`, `--summary` and `--json` never scan; if nothing is saved they fail with the command to run. `--rescan` always scans. `--fzf` (`-z`) prints the items of `--list` for fzf, without scanning: a ref (`manager:name`, the path of a repo or script, else the finding's key), a tab, and the colored row, as in `audit packages -z -u | fzf --ansi -d '\t' --with-nth 2.. --preview 'audit packages info {1}'`. `audit todo --fzf` does the same when piped, with the task ID. On bare `audit`, `-r` rescans every stale or never-run command (`-a` all of them, `-O` some), `scan.concurrency` at a time after `packages`, then prints the overview.
 
 ### Tasks
 

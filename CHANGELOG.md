@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--fzf` (`-z`) on every scanning command, `packages outdated` and `packages list` prints the list's items for fzf: a ref, a tab, then the colored row (`fzf --ansi -d '\t' --with-nth 2..`, with the ref in `{1}`). Packages are referred to by `manager:name`, repos and scripts by path, findings by their key. It never scans without `--rescan`.
+- `audit todo --fzf` into a pipe prints the tasks the same way, by ID, instead of failing.
+
 ## [0.78.0] - 2026-12-29
 
 ### Added

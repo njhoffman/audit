@@ -51,6 +51,17 @@ last fetch, which the list shows. --tag, --find, --owner, --dirty and
 	fl.BoolVarP(&q.Outdated, "outdated", "u", false, "list only repos behind their upstream (implies --list)")
 	f.impliesList = func() bool { return !q.Empty() }
 	f.jsonExtra = func(ctx context.Context, r *run.Run) (any, error) { return a.repoItems(ctx, r, q) }
+	f.fzfItems = func(ctx context.Context, r *run.Run) (fzfItems, error) {
+		items, err := a.repoItems(ctx, r, q)
+		if err != nil {
+			return fzfItems{}, fmt.Errorf("load repos: %w", err)
+		}
+		out := fzfItems{draw: func(p *render.Printer) { p.Repos(items, a.env.Home) }}
+		for _, it := range items {
+			out.refs = append(out.refs, it.Path)
+		}
+		return out, nil
+	}
 	c.AddCommand(newReposRefreshCmd(a), newReposSyncCmd(a), newReposTagCmd(a), newReposInfoCmd(a))
 	return c
 }

@@ -28,7 +28,7 @@ cache age, and list only packages behind their latest release. --force
 ignores the registry cache age. System managers use their cached package
 lists; this command does not refresh apt lists or install anything.
 
---list, --report, --summary and --json use saved results unless --rescan
+--list, --report, --summary, --json and --fzf use saved results unless --rescan
 or --force is given. Use audit packages update --dry-run to preview updates,
 audit packages update to apply them after confirmation, or name individual
 packages (manager:name when ambiguous). The printed update commands keep
@@ -39,14 +39,14 @@ there are more than 10. Major releases need --major.`,
 			if err := a.load(); err != nil {
 				return err
 			}
-			if !f.report && !f.summary && !f.list && !f.json {
+			if !f.report && !f.summary && !f.list && !f.json && !f.fzf {
 				f.list, f.rescan = true, true
 			}
 			if force {
 				f.rescan = true
 			}
 			if len(splitList(managers)) == 0 && !a.systemFlag(c, system) && f.rescan {
-				if err := a.askSystem(f.json); err != nil {
+				if err := a.askSystem(f.json || f.fzf); err != nil {
 					return err
 				}
 			}
@@ -56,6 +56,7 @@ there are more than 10. Major releases need --major.`,
 			}
 			s.Refresh = a.registryRefresh(nil, force)
 			f.jsonExtra = func(ctx context.Context, r *run.Run) (any, error) { return a.annotated(ctx, r, q) }
+			f.fzfItems = a.packageFzfItems(&q)
 			f.viewOnly, f.listHint = true, "audit packages -l"
 			return a.runScan(c.Context(), s, f, func(ctx context.Context, p *render.Printer, r *run.Run) error {
 				as, err := a.annotated(ctx, r, q)
