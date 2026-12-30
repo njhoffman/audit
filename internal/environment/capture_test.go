@@ -146,11 +146,13 @@ func TestCaptureDurationExcludesBackgroundJobs(t *testing.T) {
 		}
 	}
 	home := t.TempDir()
-	// The job outlives the shell even on a loaded machine and holds its
-	// output open, so Capture returns no sooner than ptyDrain (tty) or its
-	// WaitDelay (notty) after the shell is gone. The start-up is judged
-	// against that, not a fixed limit a busy machine would miss.
-	writeFile(t, filepath.Join(home, ".bash_profile"), "sleep 20 &\n")
+	// The job outlives the shell, ignores the terminal's hangup as a daemon
+	// does (whether an ordinary job survives it depends on the system) and
+	// holds the output open. So Capture returns no sooner than ptyDrain (tty)
+	// or its WaitDelay (notty) after the shell is gone, and long before the
+	// job. The start-up is judged against that, not a fixed limit a busy
+	// machine would miss.
+	writeFile(t, filepath.Join(home, ".bash_profile"), "trap '' HUP; sleep 60 &\ntrap - HUP\n")
 	env := &exec.Env{Vars: map[string]string{"HOME": home, "PATH": filepath.Dir(bash) + ":/usr/bin:/bin"}, Home: home}
 	env.Runner = exec.NewOSRunner(env)
 	c := &OSCapturer{Env: env, Timeout: captureTimeout}
@@ -164,6 +166,9 @@ func TestCaptureDurationExcludesBackgroundJobs(t *testing.T) {
 		}
 		if got.Duration <= 0 || got.Duration > total-min(ptyDrain, time.Second) {
 			t.Errorf("%s: duration %s of %s should exclude the background job", mode, got.Duration, total)
+		}
+		if total > captureTimeout {
+			t.Errorf("%s: capture took %s; it waited for the background job", mode, total)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	osexec "os/exec"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	"golang.org/x/sys/unix"
 
 	"github.com/njhoffman/audit/internal/exec"
 )
@@ -161,9 +163,32 @@ func readStamp(path string, start time.Time) (time.Duration, bool) {
 // ptyDrain is how long output may keep arriving after the shell exits.
 const ptyDrain = time.Second
 
-func runPTY(cmd *osexec.Cmd, out io.Writer) error {
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 40, Cols: 120})
+// interruptible reopens a pty master so that Close ends a pending Read: pty
+// leaves it in blocking mode, where Close waits for the read, and so for a
+// background job that outlives the shell. It closes f.
+func interruptible(f *os.File) (*os.File, error) {
+	defer func() { _ = f.Close() }()
+	fd, err := unix.FcntlInt(f.Fd(), unix.F_DUPFD_CLOEXEC, 0)
 	if err != nil {
+		return nil, fmt.Errorf("duplicate the terminal: %w", err)
+	}
+	// NewFile polls a descriptor that is already non-blocking.
+	if err := unix.SetNonblock(fd, true); err != nil {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("make the terminal non-blocking: %w", err)
+	}
+	return os.NewFile(uintptr(fd), f.Name()), nil // #nosec G115 -- fcntl returned a valid descriptor
+}
+
+func runPTY(cmd *osexec.Cmd, out io.Writer) error {
+	started, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 40, Cols: 120})
+	if err != nil {
+		return err
+	}
+	f, err := interruptible(started)
+	if err != nil {
+		_ = cmd.Cancel()
+		_ = cmd.Wait()
 		return err
 	}
 	// Reading ends with EIO once every holder of the slave side is gone. A

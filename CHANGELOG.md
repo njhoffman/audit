@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--fzf` (`-z`) on every scanning command, `packages outdated` and `packages list` prints the list's items for fzf: a ref, a tab, then the colored row (`fzf --ansi -d '\t' --with-nth 2..`, with the ref in `{1}`). Packages are referred to by `manager:name`, repos and scripts by path, findings by their key. It never scans without `--rescan`.
 - `audit todo --fzf` into a pipe prints the tasks the same way, by ID, instead of failing.
 
+### Fixed
+
+- `audit environment` waited for a daemon or `nohup` job a startup file leaves running on the terminal, up to its timeout, instead of moving on a second after the shell exits.
+
 ## [0.78.0] - 2026-12-29
 
 ### Added
