@@ -523,6 +523,11 @@ func TestPackagesScanRegistryCache(t *testing.T) {
 	if total, patch := stat(out, "total"), stat(out, "patch"); total != "1" || patch != "1" {
 		t.Errorf("updates: total %q, patch %q, want 1 and 1", total, patch)
 	}
+	for _, s := range out.Stats {
+		if s.Name == "uv" && (s.Updates == nil || *s.Updates != run.UpdateCounts{Total: 1, Patch: 1}) {
+			t.Errorf("uv updates = %+v", s.Updates)
+		}
+	}
 	if len(store.saved) != 0 {
 		t.Errorf("a plain scan saved %v", store.saved)
 	}

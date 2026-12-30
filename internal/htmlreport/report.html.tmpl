@@ -22,7 +22,7 @@
 {{if .Groups}}
 <h2>Summary</h2>
 <div class="stats">
-{{range .Groups}}<div class="panel">{{if .Name}}<h3>{{.Name}}</h3>{{end}}<dl>{{range .Stats}}<dt>{{.Name}}</dt><dd>{{.Value}}{{with .Note}} <span class="note">{{.}}</span>{{end}}</dd>{{end}}</dl></div>
+{{range .Groups}}<div class="panel">{{if .Name}}<h3>{{.Name}}</h3>{{end}}<dl>{{range .Stats}}<dt>{{.Name}}</dt><dd>{{if eq .Group "updates"}}<span class="gap-{{.Name}}">{{.Value}}</span>{{else}}{{.Value}}{{end}}{{with .Updates}} <span class="note">{{.Total}} updates</span>{{with .Major}} <span class="gap-major">{{.}} major</span>{{end}}{{with .Minor}} <span class="gap-minor">{{.}} minor</span>{{end}}{{with .Patch}} <span class="gap-patch">{{.}} patch</span>{{end}}{{with .NewCommits}} <span class="note">{{.}} new commits</span>{{end}}{{end}}{{with .Note}} <span class="note">{{.}}</span>{{end}}</dd>{{end}}</dl></div>
 {{end}}
 </div>
 {{end}}

@@ -36,6 +36,19 @@ type Stat struct {
 	Value string `json:"value"`
 	Note  string `json:"note,omitempty"`
 	Extra bool   `json:"extra,omitempty"`
+	// Updates counts the packages behind among those Value counts.
+	Updates *UpdateCounts `json:"updates,omitempty"`
+}
+
+// UpdateCounts is how many packages are behind their latest release, in all
+// and by level. The rest of Total has no level: a system manager's updates,
+// and NewCommits of git installs.
+type UpdateCounts struct {
+	Total      int `json:"total"`
+	Major      int `json:"major"`
+	Minor      int `json:"minor"`
+	Patch      int `json:"patch"`
+	NewCommits int `json:"new_commits,omitempty"`
 }
 
 // Analysis is an LLM review attached to a run.

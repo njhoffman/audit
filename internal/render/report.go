@@ -222,8 +222,9 @@ func (p *Printer) stats(stats []run.Stat) {
 			numW = max(numW, ansi.StringWidth(s.Value))
 		}
 	}
+	updates := p.updateCells(shown)
 	group := "\x00"
-	for _, s := range shown {
+	for i, s := range shown {
 		if s.Group != group {
 			group = s.Group
 			if group != "" {
@@ -236,7 +237,7 @@ func (p *Printer) stats(stats []run.Stat) {
 		}
 		line := strings.Repeat(" ", indent) + p.label().Render(padRight(s.Name, nameW)) + "  "
 		if numeric.MatchString(s.Value) {
-			line += p.bold().Render(padLeft(s.Value, numW))
+			line += p.statValue(s).Render(padLeft(s.Value, numW))
 		} else {
 			value := s.Value
 			if s.Note != "" {
@@ -244,6 +245,7 @@ func (p *Printer) stats(stats []run.Stat) {
 			}
 			line += value
 		}
+		line += updates[i]
 		if s.Note != "" {
 			line += "  " + p.faint().Render(s.Note)
 		}
@@ -252,6 +254,73 @@ func (p *Printer) stats(stats []run.Stat) {
 		}
 		p.println(line)
 	}
+}
+
+// The updates of the summary are greens with some blue in them, brighter the
+// larger the step.
+const (
+	majorGreen = "#4dffb8"
+	minorGreen = "#2fc490"
+	patchGreen = "#1f8a6b"
+)
+
+// statValue is the style of a summary number: bold, and for the updates
+// group's levels in their green.
+func (p *Printer) statValue(s run.Stat) lipgloss.Style {
+	if s.Group == "updates" {
+		switch s.Name {
+		case "major":
+			return p.fg(majorGreen).Bold(true)
+		case "minor":
+			return p.fg(minorGreen).Bold(true)
+		case "patch":
+			return p.fg(patchGreen).Bold(true)
+		}
+	}
+	return p.bold()
+}
+
+// updateCells renders each stat's update counts ("24 updates  2 major  15
+// minor  7 patch"), in columns shared by all of them. A level without
+// updates is blank, and columns nothing follows are left out.
+func (p *Printer) updateCells(stats []run.Stat) []string {
+	cols := []struct {
+		unit  string
+		style lipgloss.Style
+		n     func(*run.UpdateCounts) int
+	}{
+		{"updates", p.label(), func(u *run.UpdateCounts) int { return u.Total }},
+		{"major", p.fg(majorGreen), func(u *run.UpdateCounts) int { return u.Major }},
+		{"minor", p.fg(minorGreen), func(u *run.UpdateCounts) int { return u.Minor }},
+		{"patch", p.fg(patchGreen), func(u *run.UpdateCounts) int { return u.Patch }},
+		{"new commits", p.label(), func(u *run.UpdateCounts) int { return u.NewCommits }},
+	}
+	out := make([]string, len(stats))
+	gap := make([]string, len(stats))
+	for _, c := range cols {
+		w := 0
+		for _, s := range stats {
+			if s.Updates != nil && c.n(s.Updates) > 0 {
+				w = max(w, len(fmt.Sprint(c.n(s.Updates))))
+			}
+		}
+		if w == 0 {
+			continue
+		}
+		for i, s := range stats {
+			if s.Updates == nil {
+				continue
+			}
+			n := c.n(s.Updates)
+			if n == 0 {
+				gap[i] += strings.Repeat(" ", 2+w+1+len(c.unit))
+				continue
+			}
+			out[i] += gap[i] + "  " + c.style.Render(padLeft(fmt.Sprint(n), w)+" "+c.unit)
+			gap[i] = ""
+		}
+	}
+	return out
 }
 
 // compactStats prints each group's stats after its name, "540 aliases" for
@@ -272,7 +341,7 @@ func (p *Printer) compactStats(stats []run.Stat) {
 		}
 		item := p.label().Render(p.tilde(s.Name)) + " " + p.tilde(s.Value)
 		if numeric.MatchString(s.Value) {
-			item = p.bold().Render(s.Value) + " " + p.label().Render(p.tilde(s.Name))
+			item = p.statValue(s).Render(s.Value) + " " + p.label().Render(p.tilde(s.Name))
 		}
 		g := &groups[len(groups)-1]
 		g.items = append(g.items, item)

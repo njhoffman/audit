@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -406,6 +407,46 @@ func TestStatsLayout(t *testing.T) {
 `
 	if b.String() != want {
 		t.Errorf("collapsed got\n%s\nwant\n%s", b.String(), want)
+	}
+}
+
+func TestStatsUpdates(t *testing.T) {
+	stats := []run.Stat{
+		{Group: "managers", Name: "uv", Value: "83", Updates: &run.UpdateCounts{Total: 24, Major: 2, Minor: 15, Patch: 7}},
+		{Group: "managers", Name: "gh", Value: "23"},
+		{Group: "managers", Name: "cargo", Value: "83", Updates: &run.UpdateCounts{Total: 9, Patch: 1, NewCommits: 8}},
+		{Group: "managers", Name: "apt", Value: "1495", Note: "not rescanned", Updates: &run.UpdateCounts{Total: 79}},
+		{Group: "updates", Name: "major", Value: "2"},
+	}
+	p, b := printer(0)
+	p.stats(stats)
+	want := `  managers
+    uv       83  24 updates  2 major  15 minor  7 patch
+    gh       23
+    cargo    83   9 updates                     1 patch  8 new commits
+    apt    1495  79 updates  not rescanned
+  updates
+    major     2
+`
+	if b.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+	}
+	b.Reset()
+	NewProfile(b, colorprofile.ANSI256, 0).stats(stats)
+	codes := map[string]bool{}
+	for _, m := range regexp.MustCompile(`38;5;(\d+)m *\d+ (?:major|minor|patch)`).FindAllStringSubmatch(b.String(), -1) {
+		codes[m[1]] = true
+	}
+	if len(codes) != 3 {
+		t.Errorf("256 colors: the levels share a color: %v in %q", codes, b.String())
+	}
+	b.Reset()
+	NewProfile(b, colorprofile.TrueColor, 0).stats(stats)
+	for name, sgr := range map[string]string{"major": "38;2;77;255;184m2 major", "minor": "38;2;47;196;144m15 minor",
+		"patch": "38;2;31;138;107m7 patch", "updates group": "38;2;77;255;184m"} {
+		if !strings.Contains(b.String(), sgr) {
+			t.Errorf("%s: no %q in %q", name, sgr, b.String())
+		}
 	}
 }
 

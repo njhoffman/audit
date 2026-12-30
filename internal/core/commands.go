@@ -478,7 +478,7 @@ func (s *PackagesScanner) Scan(ctx context.Context, rep progress.Reporter) (*Out
 	if err != nil {
 		return nil, err
 	}
-	stats := append([]run.Stat{{Name: "environment", Value: source}}, packageStats(invs, skipped)...)
+	stats := append([]run.Stat{{Name: "environment", Value: source}}, packageStats(invs, skipped, state.Meta)...)
 	stats = append(stats, updateStats(invs, state.Meta)...)
 	stats = append(stats, regStats...)
 	var gaps []Gap
@@ -673,7 +673,7 @@ func loginEnv(ctx context.Context, env *exec.Env, c ShellCapturer, shell string)
 	return env.WithVars(vars), nil
 }
 
-func packageStats(invs []packages.Inventory, skipped []string) []run.Stat {
+func packageStats(invs []packages.Inventory, skipped []string, metas map[string]packages.Meta) []run.Stat {
 	var out []run.Stat
 	total := 0
 	for _, inv := range invs {
@@ -686,6 +686,9 @@ func packageStats(invs []packages.Inventory, skipped []string) []run.Stat {
 			total += len(inv.Packages)
 		}
 		st := run.Stat{Group: "managers", Name: inv.Manager, Value: v}
+		if u, _ := countUpdates([]packages.Inventory{inv}, metas); u.Total > 0 {
+			st.Updates = &u
+		}
 		if !inv.CarriedFrom.IsZero() {
 			st.Note = "not rescanned; checked " + inv.CarriedFrom.Local().Format("2006-01-02 15:04")
 		}
@@ -697,48 +700,50 @@ func packageStats(invs []packages.Inventory, skipped []string) []run.Stat {
 	return append([]run.Stat{{Name: "packages", Value: fmt.Sprint(total)}}, out...)
 }
 
-// updateStats counts the packages behind their latest release: all of them,
-// then by level. Updates without a level are split into the system managers'
-// and git installs with new commits, each shown only when there are some. It
-// is empty when no package could be compared, so an inventory that was never
-// checked does not read as up to date.
-func updateStats(invs []packages.Inventory, metas map[string]packages.Meta) []run.Stat {
-	levels := map[packages.Gap]int{}
-	total, system, commits, compared := 0, 0, 0, false
+// countUpdates counts the packages of invs behind their latest release;
+// compared is false when none could be compared with one.
+func countUpdates(invs []packages.Inventory, metas map[string]packages.Meta) (u run.UpdateCounts, compared bool) {
 	for _, a := range packages.Annotate(invs, metas, nil, "") {
 		for _, it := range a.Items {
 			compared = compared || it.Gap != packages.GapUnknown
 			if !it.Gap.Behind() {
 				continue
 			}
-			total++
+			u.Total++
 			switch {
-			case it.Gap != packages.GapUpdate:
-				levels[it.Gap]++
-			case packages.IsSystem(it.Manager):
-				system++
-			default:
-				commits++
+			case it.Gap == packages.GapMajor:
+				u.Major++
+			case it.Gap == packages.GapMinor:
+				u.Minor++
+			case it.Gap == packages.GapPatch:
+				u.Patch++
+			case !packages.IsSystem(it.Manager):
+				u.NewCommits++
 			}
 		}
 	}
+	return u, compared
+}
+
+// updateStats lists the packages behind their latest release: all of them,
+// then by level. Updates without a level are split into the system managers'
+// and git installs with new commits, each shown only when there are some. It
+// is empty when no package could be compared, so an inventory that was never
+// checked does not read as up to date.
+func updateStats(invs []packages.Inventory, metas map[string]packages.Meta) []run.Stat {
+	u, compared := countUpdates(invs, metas)
 	if !compared {
 		return nil
 	}
 	count := func(name string, n int) run.Stat {
 		return run.Stat{Group: "updates", Name: name, Value: fmt.Sprint(n)}
 	}
-	out := []run.Stat{
-		count("total", total),
-		count("major", levels[packages.GapMajor]),
-		count("minor", levels[packages.GapMinor]),
-		count("patch", levels[packages.GapPatch]),
-	}
-	if system > 0 {
+	out := []run.Stat{count("total", u.Total), count("major", u.Major), count("minor", u.Minor), count("patch", u.Patch)}
+	if system := u.Total - u.Major - u.Minor - u.Patch - u.NewCommits; system > 0 {
 		out = append(out, count("system", system))
 	}
-	if commits > 0 {
-		out = append(out, count("new commits", commits))
+	if u.NewCommits > 0 {
+		out = append(out, count("new commits", u.NewCommits))
 	}
 	return out
 }

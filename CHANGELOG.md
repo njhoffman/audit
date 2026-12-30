@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `audit packages` summary shows each manager's updates beside its package count: `24 updates  2 major  15 minor  7 patch`. The levels are colored in blue-tinted greens, major brightest and patch darkest, there and in the `updates` group and the HTML report. The counts appear from the next packages scan on.
 - Tab completes what audit has saved, each with a summary, in zsh, bash and fish: task IDs (`todo show|set|note|rm|explain|fix`), packages (`packages info|tag|registry`, and the outdated ones for `packages update`), binaries (`packages bins track|untrack|install`), repos, scripts, tags (`packages -t`, `repos -t`, `packages tag`, `repos tag`), run IDs (`history runs diff`) and history backups (`history backups restore`). The lookups only read. Print the zsh script again (`audit completion zsh`) to get them there.
 - `todo --cmd` and `todo add --cmd` complete `manual`, the tasks added by hand, which has its own page: `audit help manual`.
 
