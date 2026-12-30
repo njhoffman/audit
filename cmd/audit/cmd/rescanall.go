@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -66,9 +67,21 @@ func (a *app) rescanTargets(ctx context.Context, f rescanFlags) ([]string, error
 // a line as each one starts and ends otherwise, nothing with --quiet.
 type scanDisplay struct {
 	board *progress.Board
-	lines bool
+	// lines takes the lines; the scans' log messages go through it too.
+	lines io.Writer
 	a     *app
-	mu    sync.Mutex
+}
+
+// lockedWriter lets concurrent scans write to w, a whole message at a time.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(b []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(b)
 }
 
 func (a *app) newScanDisplay(cmds []string) *scanDisplay {
@@ -78,7 +91,8 @@ func (a *app) newScanDisplay(cmds []string) *scanDisplay {
 	}
 	fd := int(os.Stderr.Fd()) // #nosec G115 -- fd fits in int
 	if a.errOut != os.Stderr || !term.IsTerminal(fd) {
-		d.lines = true
+		d.lines = &lockedWriter{w: a.errOut}
+		a.log.SetOutput(d.lines)
 		return d
 	}
 	d.board = progress.NewBoard(a.errOut, func() int {
@@ -96,8 +110,8 @@ func (d *scanDisplay) reporter(command string) progress.Reporter {
 	if d.board != nil {
 		return d.board.Task(command)
 	}
-	if d.lines {
-		d.say("%s: scanning\n", command)
+	if d.lines != nil {
+		say(d.lines, "%s: scanning\n", command)
 	}
 	return progress.Nop
 }
@@ -106,20 +120,16 @@ func (d *scanDisplay) finish(command, result string, failed bool) {
 	switch {
 	case d.board != nil:
 		d.board.Finish(command, result, failed)
-	case d.lines:
-		d.say("%s: %s\n", command, result)
+	case d.lines != nil:
+		say(d.lines, "%s: %s\n", command, result)
 	}
-}
-
-func (d *scanDisplay) say(format string, args ...any) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	say(d.a.errOut, format, args...)
 }
 
 func (d *scanDisplay) stop() {
 	if d.board != nil {
 		d.board.Stop()
+	}
+	if d.board != nil || d.lines != nil {
 		d.a.log.SetOutput(d.a.errOut)
 	}
 }

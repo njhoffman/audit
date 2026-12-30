@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tab completes what audit has saved, each with a summary, in zsh, bash and fish: task IDs (`todo show|set|note|rm|explain|fix`), packages (`packages info|tag|registry`, and the outdated ones for `packages update`), binaries (`packages bins track|untrack|install`), repos, scripts, tags (`packages -t`, `repos -t`, `packages tag`, `repos tag`), run IDs (`history runs diff`) and history backups (`history backups restore`). The lookups only read. Print the zsh script again (`audit completion zsh`) to get them there.
 - `todo --cmd` and `todo add --cmd` complete `manual`, the tasks added by hand, which has its own page: `audit help manual`.
 
+### Fixed
+
+- `audit -r` without a terminal could mix the lines and warnings of scans running at the same time.
+
 ## [0.77.0] - 2026-12-29
 
 ### Changed
