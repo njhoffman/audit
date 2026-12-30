@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-29
+
 ### Added
 
 - The `audit packages` summary shows each manager's updates beside its package count: `24 updates  2 major  15 minor  7 patch`. The levels are colored in blue-tinted greens, major brightest and patch darkest, there and in the `updates` group and the HTML report. The counts appear from the next packages scan on.
