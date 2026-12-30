@@ -596,19 +596,17 @@ func TestDocsReadmeHelpInSync(t *testing.T) {
 	}
 }
 
-// TestMain runs the test binary as audit itself when AUDIT_RUN_AS_MAIN
-// is set, for TestHelpTiming.
-func TestMain(m *testing.M) {
-	if os.Getenv("AUDIT_RUN_AS_MAIN") == "1" {
-		os.Exit(Execute())
-	}
-	os.Exit(m.Run())
-}
-
 // TestHelpTiming times every help in process, then as a process of its
 // own, as fzf-tab's previews run it on every cursor move. Over 300ms
 // warns, over 2s fails.
 func TestHelpTiming(t *testing.T) {
+	// A normal build, as installed: the test binary under -race takes over a
+	// second to start, whatever the help does. Built before env moves HOME,
+	// and with it Go's caches.
+	bin := filepath.Join(t.TempDir(), "audit")
+	if out, err := osexec.CommandContext(context.Background(), "go", "build", "-o", bin, "github.com/njhoffman/audit/cmd/audit").CombinedOutput(); err != nil {
+		t.Fatalf("build audit: %v\n%s", err, out)
+	}
 	env(t)
 	root := helpRoot()
 	paths := append([][]string{{}}, helpPaths(root)...)
@@ -626,12 +624,11 @@ func TestHelpTiming(t *testing.T) {
 		plainHelp(t, append(slices.Clone(p), "--help")...)
 		judge(strings.Join(append([]string{"audit"}, p...), " ")+" --help (in process)", time.Since(start))
 	}
-	// the test binary runs as audit (TestMain), so process start-up and
-	// package initialization are timed too
+	// as a process, so start-up and package initialization are timed too
 	for _, p := range paths {
 		start := time.Now()
-		cmd := osexec.CommandContext(context.Background(), os.Args[0], append(slices.Clone(p), "--help")...)
-		cmd.Env = append(os.Environ(), "NO_COLOR=1", "AUDIT_RUN_AS_MAIN=1")
+		cmd := osexec.CommandContext(context.Background(), bin, append(slices.Clone(p), "--help")...)
+		cmd.Env = append(os.Environ(), "NO_COLOR=1")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("%v --help: %v\n%s", p, err, out)
 		}
