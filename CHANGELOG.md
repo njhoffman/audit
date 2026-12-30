@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `audit packages outdated` prints short preview and update commands instead of naming every package: `audit packages update`, with `--manager` and `--system` as listed. After `-f` they still name the packages shown, or offer `--pick` when there are more than 10.
+
 ### Added
 
 - The `audit packages` summary (`--summary`, the report, HTML and the dashboard) counts the packages behind their latest release in an `updates` group: total, major, minor and patch, plus `system` for apt, snap and flatpak updates and `new commits` for git installs, which have no level. It appears from the next packages scan on.

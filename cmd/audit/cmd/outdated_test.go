@@ -132,8 +132,6 @@ func TestOutdatedUpdateArgsScope(t *testing.T) {
 		find     string
 		want     []string
 	}{
-		{"all", nil, "", []string{"--", "gh:same", "gh:other", "go:same", "go:other"}},
-		{"manager", []string{"gh"}, "", []string{"--manager", "gh", "--", "gh:same", "gh:other"}},
 		{"text", nil, "same", []string{"--", "gh:same", "go:same"}},
 		{"both", []string{"gh"}, "same", []string{"--manager", "gh", "--", "gh:same"}},
 		{"multiple managers", []string{"gh", "go"}, "same", []string{"--manager", "gh,go", "--", "gh:same", "go:same"}},
@@ -144,7 +142,7 @@ func TestOutdatedUpdateArgsScope(t *testing.T) {
 				selected = invs[:1]
 			}
 			displayed := (packages.Query{Outdated: true, Find: tc.find}).Filter(packages.Annotate(selected, metas, nil, ""))
-			args := outdatedUpdateArgs(displayed, tc.managers)
+			args := outdatedUpdateArgs(displayed, tc.managers, true)
 			if !reflect.DeepEqual(args, tc.want) {
 				t.Fatalf("args = %v, want %v", args, tc.want)
 			}
@@ -166,6 +164,39 @@ func TestOutdatedUpdateArgsScope(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Hints stay short: names only for a text filter with few matches, and never
+// a command that updates more than the view shows.
+func TestOutdatedUpdateArgsShort(t *testing.T) {
+	view := func(manager string, n int) packages.Annotated {
+		a := packages.Annotated{Inventory: packages.Inventory{Manager: manager}}
+		for i := range n {
+			a.Items = append(a.Items, packages.Item{Package: packages.Package{Manager: manager, Name: string(rune('a' + i))}})
+		}
+		return a
+	}
+	for _, tc := range []struct {
+		name     string
+		as       []packages.Annotated
+		managers []string
+		filtered bool
+		want     string
+	}{
+		{"unfiltered", []packages.Annotated{view("uv", 20)}, nil, false, "audit packages update"},
+		{"unfiltered manager", []packages.Annotated{view("uv", 20)}, []string{"uv"}, false, "audit packages update --manager uv"},
+		{"system packages shown", []packages.Annotated{view("uv", 1), view("apt", 1)}, nil, false, "audit packages update --system"},
+		{"system manager named", []packages.Annotated{view("apt", 1)}, []string{"apt"}, false, "audit packages update --manager apt"},
+		{"no system package shown", []packages.Annotated{view("uv", 1), view("apt", 0)}, nil, false, "audit packages update"},
+		{"filtered, at the limit", []packages.Annotated{view("uv", maxHintNames)}, nil, true,
+			"audit packages update -- uv:a uv:b uv:c uv:d uv:e uv:f uv:g uv:h uv:i uv:j"},
+		{"filtered, over the limit", []packages.Annotated{view("uv", maxHintNames+1)}, []string{"uv"}, true,
+			"audit packages update --manager uv --pick"},
+	} {
+		if got := outdatedUpdateHint(outdatedUpdateArgs(tc.as, tc.managers, tc.filtered)); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

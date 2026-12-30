@@ -24,14 +24,6 @@ Reviewed: 2026-12-29
   sqlite3 command at Tab time as musicman does), a summary per item and something to preview;
   `todo --cmd` could also offer `manual`.
 
-## Packages
-
-- [~] **Shorten the update hints of `packages outdated`.** (p2) [feature] (added 2026-12-29)
-  `cmd/audit/cmd/outdated.go` prints every displayed package by name in both the "Preview updates"
-  and the "Update" line; with 293 outdated packages that is two lines of several thousand characters
-  that bury the coverage line. Suggested: name packages only when `-f` narrowed the list and there are
-  few of them, else print `audit packages update [--manager ...]`.
-
 ## Tests, docs and CI
 
 - [ ] **Speed up the real-shell capture tests.** (p3) [perf] (added 2026-12-29)
@@ -42,6 +34,14 @@ Reviewed: 2026-12-29
   The architecture section names every other package under `internal/`.
 
 ## Completed
+
+### Packages (completed 2026-12-29)
+
+- [x] **Shorten the update hints of `packages outdated`.** (p2) [feature] (added 2026-12-29) (done 2026-12-29 21:44)
+  `cmd/audit/cmd/outdated.go` prints every displayed package by name in both the "Preview updates"
+  and the "Update" line; with 293 outdated packages that is two lines of several thousand characters
+  that bury the coverage line. Suggested: name packages only when `-f` narrowed the list and there are
+  few of them, else print `audit packages update [--manager ...]`.
 
 ### Help format (2026-12-12) (completed 2026-12-12)
 

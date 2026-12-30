@@ -31,8 +31,9 @@ lists; this command does not refresh apt lists or install anything.
 --list, --report, --summary and --json use saved results unless --rescan
 or --force is given. Use audit packages update --dry-run to preview updates,
 audit packages update to apply them after confirmation, or name individual
-packages (manager:name when ambiguous). Printed update hints select only the
-displayed packages and preserve --manager. Major releases need --major.`,
+packages (manager:name when ambiguous). The printed update commands keep
+--manager; after --find they name the packages shown, or offer --pick when
+there are more than 10. Major releases need --major.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if err := a.load(); err != nil {
@@ -74,8 +75,12 @@ displayed packages and preserve --manager. Major releases need --major.`,
 					}
 				} else {
 					p.Packages(as)
-					args := outdatedUpdateArgs(as, splitList(managers))
-					sayln(a.out, "Preview updates: "+outdatedUpdateHint(append([]string{"--dry-run"}, args...))+"\nUpdate: "+outdatedUpdateHint(args)+" (add --major before -- for major releases)")
+					args := outdatedUpdateArgs(as, splitList(managers), q.Find != "")
+					major := "add --major for major releases"
+					if slices.Contains(args, "--") {
+						major = "add --major before -- for major releases"
+					}
+					sayln(a.out, "Preview updates: "+outdatedUpdateHint(append([]string{"--dry-run"}, args...))+"\nUpdate: "+outdatedUpdateHint(args)+" ("+major+")")
 				}
 				sayln(a.out, coverageLine(cov, timeNow()))
 				if slices.ContainsFunc(all, func(x packages.Annotated) bool { return x.Manager == "apt" && x.Available }) {
@@ -123,13 +128,29 @@ func coverageLine(c packages.Coverage, now time.Time) string {
 	return line
 }
 
-// outdatedUpdateArgs selects the displayed items by name: registry IDs can
-// cover multiple Go binaries, including binaries outside a text-filtered view.
-func outdatedUpdateArgs(as []packages.Annotated, managers []string) []string {
+// maxHintNames is the most packages an update hint names.
+const maxHintNames = 10
+
+// outdatedUpdateArgs are the update arguments that cover the displayed
+// items. An unfiltered view is what update takes on its own, with --system
+// when it shows system packages. packages update has no text filter, so a
+// text-filtered view names its packages (registry IDs can cover multiple Go
+// binaries, including ones outside the view), or offers --pick when they are
+// too many to print.
+func outdatedUpdateArgs(as []packages.Annotated, managers []string, filtered bool) []string {
 	var args []string
 	if len(managers) > 0 {
 		args = append(args, "--manager", strings.Join(managers, ","))
 	}
+	if !filtered {
+		if len(managers) == 0 && slices.ContainsFunc(as, func(x packages.Annotated) bool {
+			return packages.IsSystem(x.Manager) && len(x.Items) > 0
+		}) {
+			args = append(args, "--system")
+		}
+		return args
+	}
+	base := len(args)
 	args = append(args, "--")
 	seen := map[string]bool{}
 	for _, inv := range as {
@@ -140,6 +161,9 @@ func outdatedUpdateArgs(as []packages.Annotated, managers []string) []string {
 				seen[ref] = true
 			}
 		}
+	}
+	if len(seen) > maxHintNames {
+		return append(args[:base], "--pick")
 	}
 	return args
 }
