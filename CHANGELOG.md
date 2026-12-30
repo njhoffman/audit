@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-29
+
 ### Changed
 
 - `audit packages outdated` prints short preview and update commands instead of naming every package: `audit packages update`, with `--manager` and `--system` as listed. After `-f` they still name the packages shown, or offer `--pick` when there are more than 10.
