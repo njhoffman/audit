@@ -41,25 +41,22 @@ only the orphans. audit configs clean moves orphans to the trash.`,
 			if err := json.Unmarshal(r.Data, &d); err != nil {
 				return fmt.Errorf("read configs data: %w", err)
 			}
-			var rows [][]string
-			for _, e := range d.Entries {
-				owner := e.Owner
-				if owner == "" {
-					owner = "orphaned"
-					if e.Guess != "" {
-						owner += " (" + e.Guess + "?)"
-					}
-				} else if orphansOnly {
-					continue
-				}
-				rows = append(rows, []string{shortPath(e.Path, a.env.Home), files.Human(e.Bytes), owner})
-			}
-			p.Table([]string{"CONFIG", "SIZE", "OWNER"}, rows)
+			_, rows := configRows(d.Entries, orphansOnly, a.env.Home)
+			p.Table(configTitles, rows)
 			say(a.out, "%d config file(s) parsed.\n", d.Parsed)
 			return nil
 		})
 	c.Flags().BoolVarP(&orphansOnly, "orphans", "O", false, "list only configs that belong to no installed program (implies --list)")
 	f.impliesList = func() bool { return orphansOnly }
+	f.fzfWhen = f.impliesList
+	f.fzfItems = func(_ context.Context, r *run.Run) (fzfItems, error) {
+		var d configs.Data
+		if err := json.Unmarshal(r.Data, &d); err != nil {
+			return fzfItems{}, fmt.Errorf("read configs data: %w", err)
+		}
+		refs, rows := configRows(d.Entries, orphansOnly, a.env.Home)
+		return fzfItems{refs: refs, draw: func(p *render.Printer) { p.Table(configTitles, rows) }}, nil
+	}
 	f.jsonExtra = func(_ context.Context, r *run.Run) (any, error) {
 		var d configs.Data
 		err := json.Unmarshal(r.Data, &d)
@@ -189,4 +186,25 @@ func named(p string, paths []string, a *app) bool {
 		}
 	}
 	return false
+}
+
+var configTitles = []string{"CONFIG", "SIZE", "OWNER"}
+
+// configRows are the config entries, or only the orphaned ones, and their
+// paths.
+func configRows(es []configs.Entry, orphansOnly bool, home string) (refs []string, rows [][]string) {
+	for _, e := range es {
+		owner := e.Owner
+		if owner == "" {
+			owner = "orphaned"
+			if e.Guess != "" {
+				owner += " (" + e.Guess + "?)"
+			}
+		} else if orphansOnly {
+			continue
+		}
+		refs = append(refs, e.Path)
+		rows = append(rows, []string{shortPath(e.Path, home), files.Human(e.Bytes), owner})
+	}
+	return refs, rows
 }

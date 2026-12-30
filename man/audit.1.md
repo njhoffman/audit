@@ -1004,6 +1004,9 @@ List the backups prune, sync and restore keep beside each history.
 
 **audit** **history** **backups** _COMMAND_ \[switches\]
 
+**\-z**, **\-\-fzf**
+:   Print the backups for fzf: path, tab, colored row
+
 **\-j**, **\-\-json**
 :   Print the backups as JSON
 
@@ -1154,6 +1157,9 @@ _COMMAND_
 **ai**
 :   Check AI tools, MCP servers and AI projects
 
+**\-z**, **\-\-fzf**
+:   Print the runs for fzf: run ID, tab, colored row
+
 **\-j**, **\-\-json**
 :   Print runs as JSON
 
@@ -1198,6 +1204,9 @@ audit history runs diff 179 178 -j
 What got fixed: tasks closed, packages updated, repos synced, cleanups.
 
 **audit** **history** **runs** **fixes** \[switches\]
+
+**\-z**, **\-\-fzf**
+:   Print the entries for fzf: task key or package, tab, colored row
 
 **\-j**, **\-\-json**
 :   Print the entries as JSON
@@ -1351,6 +1360,9 @@ List loose binaries and where they come from.
 **audit** **packages** **bins** \[switches\]
 
 **audit** **packages** **bins** _COMMAND_ \[switches\]
+
+**\-z**, **\-\-fzf**
+:   Print the binaries for fzf: name, tab, colored row
 
 **\-j**, **\-\-json**
 :   Print the binaries as JSON
@@ -1621,6 +1633,9 @@ List the runtimes packages run on and their newer releases.
 **\-F**, **\-\-force**
 :   Look the releases up again, ignoring the cache age
 
+**\-z**, **\-\-fzf**
+:   Print the runtimes for fzf: runtime, tab, colored row
+
 **\-j**, **\-\-json**
 :   Print the runtimes as JSON
 
@@ -1759,6 +1774,9 @@ _TAG_
 
 **\-d**, **\-\-delete**
 :   Remove the given tags instead of adding them
+
+**\-z**, **\-\-fzf**
+:   Print the tags in use for fzf: tag, tab, colored row
 
 **\-j**, **\-\-json**
 :   Print as JSON
@@ -2576,7 +2594,7 @@ These apply to **system**, **environment** and **packages**. Without an output o
 :   Print the header and statistics only. Never scans unless **-r** is given.
 
 **-z**, **\-\-fzf**
-:   Print the items of **\-\-list** for fzf(1), without scanning and without a header: a ref, a tab, then the row, aligned and colored even into a pipe (unless **\-\-no-color**, **NO_COLOR** or **no_color** is set). The ref is **manager:name** for **packages**, the path for **repos** and **scripts**, and the finding's key (**command:check:subject**, as **ignore** takes it) for the other commands, or when **\-\-min-severity** or **\-\-check** asks for findings. Read them with **fzf \-\-ansi -d '\\t' \-\-with-nth 2..**, where **{1}** is the ref.
+:   Print the items of **\-\-list** for fzf(1), without scanning and without a header: a ref, a tab, then the row, aligned and colored even into a pipe (unless **\-\-no-color**, **NO_COLOR** or **no_color** is set). The ref is **manager:name** for **packages**, the path for **repos** and **scripts**, and the finding's key (**command:check:subject**, as **ignore** takes it) for the other commands, or when **\-\-min-severity** or **\-\-check** asks for findings; **configs \-\-orphans** gives the paths of the orphaned configs. **packages bins**, **packages runtimes**, **packages tag**, **history runs**, **history runs fixes** and **history backups** print theirs the same way. Read them with **fzf \-\-ansi -d '\\t' \-\-with-nth 2..**, where **{1}** is the ref.
 
 **-j**, **\-\-json**
 :   Print the run as JSON (**{"saved": bool, "run": {...}}**). Never scans unless **-r** is given.

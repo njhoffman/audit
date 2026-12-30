@@ -71,7 +71,7 @@ func (a *app) writeFzf(items fzfItems) error {
 // fzfRun prints r's line items for --fzf: the command's inventory where it
 // has one, as --list shows it, else (or with a finding filter) its findings.
 func (a *app) fzfRun(ctx context.Context, r *run.Run, f *scanFlags, flt finding.Filter) error {
-	if f.fzfItems != nil && f.minSeverity == "" && f.check == "" {
+	if f.fzfItems != nil && (f.fzfWhen == nil || f.fzfWhen()) && f.minSeverity == "" && f.check == "" {
 		items, err := f.fzfItems(ctx, r)
 		if err != nil {
 			return err
@@ -84,6 +84,11 @@ func (a *app) fzfRun(ctx context.Context, r *run.Run, f *scanFlags, flt finding.
 		items.refs = append(items.refs, x.Key())
 	}
 	return a.writeFzf(items)
+}
+
+// writeFzfRows prints a table's rows for fzf, one per ref.
+func (a *app) writeFzfRows(refs, titles []string, rows [][]string) error {
+	return a.writeFzf(fzfItems{refs: refs, draw: func(p *render.Printer) { p.Table(titles, rows) }})
 }
 
 // writeFzfTasks prints tasks for fzf by ID.

@@ -453,7 +453,7 @@ func (a *app) packageItem(ctx context.Context, r *run.Run, p packages.Package) (
 }
 
 func newPackagesTagCmd(a *app) *cobra.Command {
-	var del, asJSON bool
+	var del, asJSON, fzfLines bool
 	c := &cobra.Command{
 		Use:   "tag [package [tag...]]",
 		Short: "List, add or remove package tags",
@@ -476,7 +476,10 @@ tag with audit packages --tag.`,
 				if del {
 					return errors.New("--delete needs a package and the tags to remove")
 				}
-				return a.listTags(ctx, r, asJSON)
+				return a.listTags(ctx, r, asJSON, fzfLines)
+			}
+			if fzfLines {
+				return errors.New("--fzf lists every tag; it takes no package")
 			}
 			p, err := findOne(invs, args[0])
 			if err != nil {
@@ -525,6 +528,9 @@ tag with audit packages --tag.`,
 	}
 	c.Flags().BoolVarP(&del, "delete", "d", false, "remove the given tags instead of adding them")
 	c.Flags().BoolVarP(&asJSON, "json", "j", false, "print as JSON")
+	c.Flags().BoolVarP(&fzfLines, "fzf", "z", false, "print the tags in use for fzf: tag, tab, colored row")
+	c.MarkFlagsMutuallyExclusive("fzf", "json")
+	c.MarkFlagsMutuallyExclusive("fzf", "delete")
 	return c
 }
 
@@ -536,7 +542,7 @@ type tagUse struct {
 
 // listTags prints every tag on the saved inventory with its package count
 // and where the tag came from.
-func (a *app) listTags(ctx context.Context, r *run.Run, asJSON bool) error {
+func (a *app) listTags(ctx context.Context, r *run.Run, asJSON, fzfLines bool) error {
 	as, err := a.annotated(ctx, r, packages.Query{})
 	if err != nil {
 		return err
@@ -585,8 +591,9 @@ func (a *app) listTags(ctx context.Context, r *run.Run, asJSON bool) error {
 	if asJSON {
 		return a.writeJSON(out)
 	}
-	rows := make([][]string, len(out))
+	rows, refs := make([][]string, len(out)), make([]string, len(out))
 	for i, u := range out {
+		refs[i] = u.Tag
 		var srcs []string
 		for _, s := range []string{packages.TagAuto, packages.TagUser, packages.TagAI} {
 			if n := u.Sources[s]; n > 0 {
@@ -595,6 +602,10 @@ func (a *app) listTags(ctx context.Context, r *run.Run, asJSON bool) error {
 		}
 		rows[i] = []string{u.Tag, fmt.Sprint(u.Packages), strings.Join(srcs, ", ")}
 	}
-	a.printer().Table([]string{"TAG", "PACKAGES", "SOURCES"}, rows)
+	titles := []string{"TAG", "PACKAGES", "SOURCES"}
+	if fzfLines {
+		return a.writeFzfRows(refs, titles, rows)
+	}
+	a.printer().Table(titles, rows)
 	return nil
 }

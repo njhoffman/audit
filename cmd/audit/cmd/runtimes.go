@@ -29,7 +29,10 @@ type runtimeFlags struct {
 }
 
 func newRuntimesCmd(a *app) *cobra.Command {
-	var f runtimeFlags
+	var (
+		f        runtimeFlags
+		fzfLines bool
+	)
 	c := &cobra.Command{
 		Use:   "runtimes",
 		Short: "List the runtimes packages run on and their newer releases",
@@ -47,12 +50,16 @@ runtime.drift and runtime.outdated tasks follow.`,
 			if err := a.load(); err != nil {
 				return err
 			}
-			_, d, err := a.runtimeScan(c.Context(), nil, f.force, !f.json)
+			_, d, err := a.runtimeScan(c.Context(), nil, f.force, !f.json && !fzfLines)
 			if err != nil {
 				return err
 			}
 			if f.json {
 				return a.writeJSON(d.Runtimes)
+			}
+			if fzfLines {
+				refs, rows := runtimeRows(d.Runtimes)
+				return a.writeFzfRows(refs, runtimeTitles, rows)
 			}
 			a.printRuntimes(d.Runtimes)
 			return nil
@@ -60,6 +67,8 @@ runtime.drift and runtime.outdated tasks follow.`,
 	}
 	c.Flags().BoolVarP(&f.force, "force", "F", false, "look the releases up again, ignoring the cache age")
 	c.Flags().BoolVarP(&f.json, "json", "j", false, "print the runtimes as JSON")
+	c.Flags().BoolVarP(&fzfLines, "fzf", "z", false, "print the runtimes for fzf: runtime, tab, colored row")
+	c.MarkFlagsMutuallyExclusive("fzf", "json")
 	c.AddCommand(newRuntimesUpdateCmd(a), newRuntimesMigrateCmd(a))
 	return c
 }
@@ -194,12 +203,20 @@ func (a *app) runtimeScan(ctx context.Context, names []string, force, bar bool) 
 	return s, d, nil
 }
 
+var runtimeTitles = []string{"RUNTIME", "INSTALLED", "OWNER", "LATEST", "NEWEST", "NOTE"}
+
 func (a *app) printRuntimes(sts []packages.RuntimeStatus) {
 	if len(sts) == 0 {
 		sayln(a.out, "No runtimes found.")
 		return
 	}
-	var rows [][]string
+	_, rows := runtimeRows(sts)
+	a.printer().Table(runtimeTitles, rows)
+}
+
+// runtimeRows are the runtimes, each followed by its installed lines, and
+// the runtime each row belongs to.
+func runtimeRows(sts []packages.RuntimeStatus) (refs []string, rows [][]string) {
 	for _, st := range sts {
 		note := st.Error
 		switch {
@@ -208,16 +225,18 @@ func (a *app) printRuntimes(sts []packages.RuntimeStatus) {
 		case st.Drifted > 0:
 			note = fmt.Sprintf("%d %s package(s) on another version", st.Drifted, st.Manager)
 		}
+		refs = append(refs, st.Name)
 		rows = append(rows, []string{st.Name, st.Version, st.Owner, st.Latest, st.Newest, note})
 		for _, l := range st.Lines {
 			mark := ""
 			if l.Default {
 				mark = "default"
 			}
+			refs = append(refs, st.Name)
 			rows = append(rows, []string{"  " + l.Name, l.Version, "", firstNonEmptyStr(l.Latest, l.Version), "", mark})
 		}
 	}
-	a.printer().Table([]string{"RUNTIME", "INSTALLED", "OWNER", "LATEST", "NEWEST", "NOTE"}, rows)
+	return refs, rows
 }
 
 func firstNonEmptyStr(ss ...string) string {

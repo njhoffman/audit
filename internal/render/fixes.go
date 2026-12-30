@@ -25,9 +25,18 @@ func (p *Printer) Fixes(as []store.Activity, limit int) {
 	if limit > 0 && len(shown) > limit {
 		shown = shown[:limit]
 	}
+	p.println("")
+	p.FixTable(shown)
+	if len(shown) < len(as) {
+		p.printf("%d older entries; audit history runs fixes -l 0 lists them all.\n", len(as)-len(shown))
+	}
+}
+
+// FixTable prints log entries one per row, under a header.
+func (p *Printer) FixTable(as []store.Activity) {
 	now := p.Now()
-	rows := make([][]string, len(shown))
-	for i, x := range shown {
+	rows := make([][]string, len(as))
+	for i, x := range as {
 		what := x.Title
 		if x.From != "" || x.To != "" {
 			what += " " + x.From + " -> " + x.To
@@ -38,11 +47,7 @@ func (p *Printer) Fixes(as []store.Activity, limit int) {
 		}
 		rows[i] = []string{x.At.Local().Format("2006-01-02 15:04"), run.HumanAge(now.Sub(x.At)), where, x.Action, string(x.Priority), what}
 	}
-	p.println("")
 	p.Table([]string{"WHEN", "AGE", "COMMAND", "WHAT", "PRIORITY", "ITEM"}, rows)
-	if len(shown) < len(as) {
-		p.printf("%d older entries; audit history runs fixes -l 0 lists them all.\n", len(as)-len(shown))
-	}
 }
 
 // FixTotals counts the log: tasks closed per command (won't do left out)

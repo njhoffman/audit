@@ -36,6 +36,8 @@ type scanFlags struct {
 	// inventory items, the findings are used without it.
 	fzf      bool
 	fzfItems func(ctx context.Context, r *run.Run) (fzfItems, error)
+	// fzfWhen, when set, limits fzfItems to when it is true.
+	fzfWhen func() bool
 	// impliesList, when set and true, turns a plain run into --list (the
 	// packages query flags).
 	impliesList func() bool

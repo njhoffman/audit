@@ -15,6 +15,7 @@ import (
 	"github.com/njhoffman/audit/internal/core"
 	"github.com/njhoffman/audit/internal/finding"
 	"github.com/njhoffman/audit/internal/history"
+	"github.com/njhoffman/audit/internal/render"
 	"github.com/njhoffman/audit/internal/run"
 	"github.com/njhoffman/audit/internal/store"
 )
@@ -269,8 +270,9 @@ original history, including any sensitive entries you removed.`,
 
 func newHistoryRunsCmd(a *app) *cobra.Command {
 	var (
-		limit  int
-		asJSON bool
+		limit    int
+		asJSON   bool
+		fzfLines bool
 	)
 	c := &cobra.Command{
 		Use:       "runs [COMMAND]",
@@ -298,12 +300,21 @@ func newHistoryRunsCmd(a *app) *cobra.Command {
 				}
 				return a.writeJSON(h)
 			}
+			if fzfLines {
+				items := fzfItems{draw: func(p *render.Printer) { p.History(h) }}
+				for _, r := range h {
+					items.refs = append(items.refs, fmt.Sprint(r.ID))
+				}
+				return a.writeFzf(items)
+			}
 			a.printer().History(h)
 			return nil
 		},
 	}
 	c.Flags().IntVarP(&limit, "limit", "l", 20, "show at most this many runs (0 for all)")
 	c.Flags().BoolVarP(&asJSON, "json", "j", false, "print runs as JSON")
+	c.Flags().BoolVarP(&fzfLines, "fzf", "z", false, "print the runs for fzf: run ID, tab, colored row")
+	c.MarkFlagsMutuallyExclusive("fzf", "json")
 	c.AddCommand(newHistoryRunsDiffCmd(a), newHistoryRunsFixesCmd(a))
 	return c
 }

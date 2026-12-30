@@ -18,7 +18,7 @@ import (
 )
 
 func newBinsCmd(a *app) *cobra.Command {
-	var asJSON bool
+	var asJSON, fzfLines bool
 	c := &cobra.Command{
 		Use:   "bins",
 		Short: "List loose binaries and where they come from",
@@ -42,19 +42,26 @@ Untracked compiled binaries are reported by the bins.untracked check.`,
 			if asJSON {
 				return a.writeJSON(items)
 			}
-			rows := make([][]string, len(items))
+			rows, refs := make([][]string, len(items)), make([]string, len(items))
 			for i, it := range items {
 				latest := ""
 				if it.Meta != nil {
 					latest = it.Meta.Latest
 				}
+				refs[i] = it.Name
 				rows[i] = []string{it.Name, it.Kind, it.Ident, it.Version, latest, it.Location}
 			}
-			a.printer().Table([]string{"NAME", "KIND", "TRACKED FROM", "VERSION", "LATEST", "PATH"}, rows)
+			titles := []string{"NAME", "KIND", "TRACKED FROM", "VERSION", "LATEST", "PATH"}
+			if fzfLines {
+				return a.writeFzfRows(refs, titles, rows)
+			}
+			a.printer().Table(titles, rows)
 			return nil
 		},
 	}
 	c.Flags().BoolVarP(&asJSON, "json", "j", false, "print the binaries as JSON")
+	c.Flags().BoolVarP(&fzfLines, "fzf", "z", false, "print the binaries for fzf: name, tab, colored row")
+	c.MarkFlagsMutuallyExclusive("fzf", "json")
 	c.AddCommand(newBinsTrackCmd(a), newBinsUntrackCmd(a), newBinsInstallCmd(a))
 	return c
 }

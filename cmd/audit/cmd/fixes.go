@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/njhoffman/audit/internal/render"
 	"github.com/njhoffman/audit/internal/store"
 	"github.com/njhoffman/audit/internal/todo"
 )
@@ -34,7 +35,7 @@ func (a *app) withFixHistory(ctx context.Context, t *todo.Todo) {
 func newHistoryRunsFixesCmd(a *app) *cobra.Command {
 	var since time.Duration
 	var limit int
-	var asJSON bool
+	var asJSON, fzfLines bool
 	c := &cobra.Command{
 		Use:   "fixes",
 		Short: "What got fixed: tasks closed, packages updated, repos synced, cleanups",
@@ -63,6 +64,16 @@ command and priority, reopened tasks, and steps per kind.`,
 				}
 				return a.writeJSON(as)
 			}
+			if fzfLines {
+				if limit > 0 && len(as) > limit {
+					as = as[:limit]
+				}
+				items := fzfItems{draw: func(p *render.Printer) { p.FixTable(as) }}
+				for _, x := range as {
+					items.refs = append(items.refs, x.Subject)
+				}
+				return a.writeFzf(items)
+			}
 			p := a.printer()
 			p.Now = timeNow
 			p.Fixes(as, limit)
@@ -73,5 +84,7 @@ command and priority, reopened tasks, and steps per kind.`,
 	fl.DurationVarP(&since, "since", "s", 0, "only entries newer than this (e.g. 720h)")
 	fl.IntVarP(&limit, "limit", "l", 30, "list at most this many entries (0 for all; the totals count every one)")
 	fl.BoolVarP(&asJSON, "json", "j", false, "print the entries as JSON")
+	fl.BoolVarP(&fzfLines, "fzf", "z", false, "print the entries for fzf: task key or package, tab, colored row")
+	c.MarkFlagsMutuallyExclusive("fzf", "json")
 	return c
 }

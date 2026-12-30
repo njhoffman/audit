@@ -17,7 +17,7 @@ import (
 )
 
 func newHistoryBackupsCmd(a *app) *cobra.Command {
-	var asJSON bool
+	var asJSON, fzfLines bool
 	c := &cobra.Command{
 		Use:   "backups",
 		Short: "List the backups prune, sync and restore keep beside each history",
@@ -42,15 +42,25 @@ after every prune, sync and restore.`,
 				}
 				return a.writeJSON(bs)
 			}
+			titles := []string{"BACKUP", "OF", "AGE", "SIZE", "RECORDS"}
+			if fzfLines {
+				refs := make([]string, len(bs))
+				for i, b := range bs {
+					refs[i] = b.Path
+				}
+				return a.writeFzfRows(refs, titles, backupRows(bs))
+			}
 			if len(bs) == 0 {
 				sayln(a.out, "No history backups.")
 				return nil
 			}
-			a.printer().Table([]string{"BACKUP", "OF", "AGE", "SIZE", "RECORDS"}, backupRows(bs))
+			a.printer().Table(titles, backupRows(bs))
 			return nil
 		},
 	}
 	c.Flags().BoolVarP(&asJSON, "json", "j", false, "print the backups as JSON")
+	c.Flags().BoolVarP(&fzfLines, "fzf", "z", false, "print the backups for fzf: path, tab, colored row")
+	c.MarkFlagsMutuallyExclusive("fzf", "json")
 	c.AddCommand(newHistoryBackupsCleanCmd(a), newHistoryBackupsRestoreCmd(a))
 	return c
 }
