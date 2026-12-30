@@ -15,6 +15,7 @@ import (
 // The stats scripts must survive hostile user options, keep alias bodies to
 // themselves and print nothing into the startup output.
 func TestCaptureStatsRealShells(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		shell, file, rc string
 	}{
@@ -22,6 +23,7 @@ func TestCaptureStatsRealShells(t *testing.T) {
 		{"bash", ".bash_profile", "set -eu\n"},
 	} {
 		t.Run(tc.shell, func(t *testing.T) {
+			t.Parallel()
 			c, home := realCapturer(t, tc.shell)
 			writeFile(t, filepath.Join(home, tc.file), tc.rc+`alias ll='ls -l'
 alias gone=audit_no_such_command_xyz
@@ -31,31 +33,34 @@ alias cat=ls
 myfn() { :; }
 `)
 			for _, mode := range []string{ModeTTY, ModeNoTTY} {
-				got := c.Capture(ctx, tc.shell, mode)
-				if got.Code != 0 || got.Err != "" || len(got.Output) != 0 {
-					t.Fatalf("%s: capture failed or printed: %+v", mode, got)
-				}
-				st := got.Stats
-				if st == nil {
-					t.Fatalf("%s: no stats", mode)
-				}
-				for _, k := range []string{"aliases", "functions", "params", "exports", "paths", "commands", "bins"} {
-					if st.Counts[k] < 1 {
-						t.Errorf("%s: count %s = %d", mode, k, st.Counts[k])
+				t.Run(mode, func(t *testing.T) {
+					t.Parallel()
+					got := c.Capture(ctx, tc.shell, mode)
+					if got.Code != 0 || got.Err != "" || len(got.Output) != 0 {
+						t.Fatalf("%s: capture failed or printed: %+v", mode, got)
 					}
-				}
-				if st.Counts["aliases"] < 5 { // system startup files may add their own
-					t.Errorf("%s: aliases = %d", mode, st.Counts["aliases"])
-				}
-				if !reflect.DeepEqual(st.BrokenAliases, map[string]string{"gone": "audit_no_such_command_xyz"}) {
-					t.Errorf("%s: broken aliases %v", mode, st.BrokenAliases)
-				}
-				if !slices.Contains(st.ShadowAliases, "cat") || slices.Contains(st.ShadowAliases, "ll") {
-					t.Errorf("%s: shadow aliases %v", mode, st.ShadowAliases)
-				}
-				if tc.shell == "zsh" && (len(st.Fpath) == 0 || st.Fpath[0] != "/nonexistent/fp" || st.Counts["widgets"] < 1) {
-					t.Errorf("%s: fpath %v widgets %d", mode, st.Fpath, st.Counts["widgets"])
-				}
+					st := got.Stats
+					if st == nil {
+						t.Fatalf("%s: no stats", mode)
+					}
+					for _, k := range []string{"aliases", "functions", "params", "exports", "paths", "commands", "bins"} {
+						if st.Counts[k] < 1 {
+							t.Errorf("%s: count %s = %d", mode, k, st.Counts[k])
+						}
+					}
+					if st.Counts["aliases"] < 5 { // system startup files may add their own
+						t.Errorf("%s: aliases = %d", mode, st.Counts["aliases"])
+					}
+					if !reflect.DeepEqual(st.BrokenAliases, map[string]string{"gone": "audit_no_such_command_xyz"}) {
+						t.Errorf("%s: broken aliases %v", mode, st.BrokenAliases)
+					}
+					if !slices.Contains(st.ShadowAliases, "cat") || slices.Contains(st.ShadowAliases, "ll") {
+						t.Errorf("%s: shadow aliases %v", mode, st.ShadowAliases)
+					}
+					if tc.shell == "zsh" && (len(st.Fpath) == 0 || st.Fpath[0] != "/nonexistent/fp" || st.Counts["widgets"] < 1) {
+						t.Errorf("%s: fpath %v widgets %d", mode, st.Fpath, st.Counts["widgets"])
+					}
+				})
 			}
 		})
 	}

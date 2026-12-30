@@ -54,6 +54,7 @@ func TestCaptureMissingShell(t *testing.T) {
 // both modes, checking output capture, known-output filtering, the captured
 // environment and timeouts.
 func TestCaptureRealBash(t *testing.T) {
+	t.Parallel()
 	bash, err := osexec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash not installed")
@@ -66,27 +67,34 @@ func TestCaptureRealBash(t *testing.T) {
 		"export AUDIT_TEST_VAR=from-profile\necho banner-ok\necho 'unexpected line'\n")
 	env := &exec.Env{Vars: map[string]string{"HOME": home, "PATH": filepath.Dir(bash) + ":/usr/bin:/bin"}, Home: home}
 	env.Runner = exec.NewOSRunner(env)
-	c := &OSCapturer{Env: env, Timeout: 10 * time.Second, Known: []*regexp.Regexp{regexp.MustCompile(`^banner-ok$`)}}
+	c := &OSCapturer{Env: env, Timeout: captureTimeout, Known: []*regexp.Regexp{regexp.MustCompile(`^banner-ok$`)}}
 
 	for _, mode := range []string{ModeTTY, ModeNoTTY} {
-		got := c.Capture(ctx, "bash", mode)
-		if got.Code != 0 || got.TimedOut || got.Err != "" {
-			t.Fatalf("%s: capture failed: %+v", mode, got)
-		}
-		if !reflect.DeepEqual(got.Output, []string{"unexpected line"}) {
-			t.Errorf("%s: output = %q", mode, got.Output)
-		}
-		if got.Filtered < 1 {
-			t.Errorf("%s: filtered = %d", mode, got.Filtered)
-		}
-		if got.Env["AUDIT_TEST_VAR"] != "from-profile" || got.Env["HOME"] != home {
-			t.Errorf("%s: env not captured: %v", mode, got.Env["AUDIT_TEST_VAR"])
-		}
-		if _, leaked := got.Env["AUDIT_ENV_OUT"]; !leaked {
-			t.Errorf("%s: env file variable should be visible to the shell", mode)
-		}
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			got := c.Capture(ctx, "bash", mode)
+			if got.Code != 0 || got.TimedOut || got.Err != "" {
+				t.Fatalf("%s: capture failed: %+v", mode, got)
+			}
+			if !reflect.DeepEqual(got.Output, []string{"unexpected line"}) {
+				t.Errorf("%s: output = %q", mode, got.Output)
+			}
+			if got.Filtered < 1 {
+				t.Errorf("%s: filtered = %d", mode, got.Filtered)
+			}
+			if got.Env["AUDIT_TEST_VAR"] != "from-profile" || got.Env["HOME"] != home {
+				t.Errorf("%s: env not captured: %v", mode, got.Env["AUDIT_TEST_VAR"])
+			}
+			if _, leaked := got.Env["AUDIT_ENV_OUT"]; !leaked {
+				t.Errorf("%s: env file variable should be visible to the shell", mode)
+			}
+		})
 	}
+}
 
+func TestCaptureTimeoutKillsTheShell(t *testing.T) {
+	t.Parallel()
+	c, home := realCapturer(t, "bash")
 	writeFile(t, filepath.Join(home, ".bash_profile"), "sleep 30\n")
 	c.Timeout = 300 * time.Millisecond
 	start := time.Now()
@@ -94,7 +102,7 @@ func TestCaptureRealBash(t *testing.T) {
 	if !got.TimedOut || got.Code != exec.ExitTimeout {
 		t.Errorf("expected timeout: %+v", got)
 	}
-	if time.Since(start) > 5*time.Second {
+	if time.Since(start) > 15*time.Second {
 		t.Errorf("timeout took %s; the process group was not killed", time.Since(start))
 	}
 }
@@ -111,7 +119,7 @@ func TestCaptureFilesArePrivate(t *testing.T) {
 		`export AUDIT_TEST_DIRMODE=$(stat -c %a "${AUDIT_ENV_OUT%/*}") AUDIT_TEST_DIR=${AUDIT_ENV_OUT%/*}`+"\n")
 	env := &exec.Env{Vars: map[string]string{"HOME": home, "PATH": filepath.Dir(bash) + ":/usr/bin:/bin"}, Home: home}
 	env.Runner = exec.NewOSRunner(env)
-	got := (&OSCapturer{Env: env, Timeout: 10 * time.Second}).Capture(ctx, "bash", ModeNoTTY)
+	got := (&OSCapturer{Env: env, Timeout: captureTimeout}).Capture(ctx, "bash", ModeNoTTY)
 	if got.Code != 0 || got.Err != "" {
 		t.Fatalf("capture failed: %+v", got)
 	}
@@ -138,20 +146,24 @@ func TestCaptureDurationExcludesBackgroundJobs(t *testing.T) {
 		}
 	}
 	home := t.TempDir()
-	// The job outlives any plausible start-up by a wide margin, so a loaded
-	// machine (tests run in parallel under -race) cannot blur the two.
-	writeFile(t, filepath.Join(home, ".bash_profile"), "sleep 5 &\n")
+	// The job outlives the shell even on a loaded machine and holds its
+	// output open, so Capture returns no sooner than ptyDrain (tty) or its
+	// WaitDelay (notty) after the shell is gone. The start-up is judged
+	// against that, not a fixed limit a busy machine would miss.
+	writeFile(t, filepath.Join(home, ".bash_profile"), "sleep 20 &\n")
 	env := &exec.Env{Vars: map[string]string{"HOME": home, "PATH": filepath.Dir(bash) + ":/usr/bin:/bin"}, Home: home}
 	env.Runner = exec.NewOSRunner(env)
-	c := &OSCapturer{Env: env, Timeout: 10 * time.Second}
+	c := &OSCapturer{Env: env, Timeout: captureTimeout}
 
 	for _, mode := range []string{ModeTTY, ModeNoTTY} {
+		start := time.Now()
 		got := c.Capture(ctx, "bash", mode)
+		total := time.Since(start)
 		if got.Code != 0 || got.TimedOut || got.Err != "" {
 			t.Fatalf("%s: capture failed: %+v", mode, got)
 		}
-		if got.Duration <= 0 || got.Duration > 2500*time.Millisecond {
-			t.Errorf("%s: duration %s should exclude the background job", mode, got.Duration)
+		if got.Duration <= 0 || got.Duration > total-min(ptyDrain, time.Second) {
+			t.Errorf("%s: duration %s of %s should exclude the background job", mode, got.Duration, total)
 		}
 	}
 }
@@ -199,6 +211,10 @@ func TestCaptureCleanEnvDropsAmbientVars(t *testing.T) {
 	_ = os.Getenv("AUDIT_AMBIENT_SECRET")
 }
 
+// captureTimeout only ends a shell that hangs: starting one takes seconds on
+// a loaded machine.
+const captureTimeout = 30 * time.Second
+
 func realCapturer(t *testing.T, shell string) (*OSCapturer, string) {
 	t.Helper()
 	path, err := osexec.LookPath(shell)
@@ -208,10 +224,11 @@ func realCapturer(t *testing.T, shell string) (*OSCapturer, string) {
 	home := t.TempDir()
 	env := &exec.Env{Vars: map[string]string{"HOME": home, "PATH": filepath.Dir(path) + ":/usr/bin:/bin"}, Home: home}
 	env.Runner = exec.NewOSRunner(env)
-	return &OSCapturer{Env: env, Timeout: 10 * time.Second}, home
+	return &OSCapturer{Env: env, Timeout: captureTimeout}, home
 }
 
 func TestTraceRealBash(t *testing.T) {
+	t.Parallel()
 	c, home := realCapturer(t, "bash")
 	lib := writeFile(t, filepath.Join(home, "lib.sh"), "SECRET_VALUE=hunter2\nf() { :; }\nf\n")
 	writeFile(t, filepath.Join(home, ".bash_profile"), "export X=1\n. ~/lib.sh\n")
@@ -247,6 +264,7 @@ func TestTraceRealBash(t *testing.T) {
 }
 
 func TestTraceRealZsh(t *testing.T) {
+	t.Parallel()
 	c, home := realCapturer(t, "zsh")
 	writeFile(t, filepath.Join(home, ".zshrc"), "source ~/extra.zsh\n")
 	extra := writeFile(t, filepath.Join(home, "extra.zsh"), "x=1\n")
