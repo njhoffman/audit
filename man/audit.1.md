@@ -871,6 +871,9 @@ _TOPIC_
 **command**
 :   The scanning commands, whose results are saved
 
+**task-command**
+:   What a task belongs to: a scanning command, or manual
+
 **part**
 :   The parts of audit system that \-\-only scans
 
@@ -2230,7 +2233,7 @@ List and update the tasks scans create.
 :   Include closed tasks (done, won't do, resolved)
 
 **\-C**, **\-\-cmd**=_COMMAND_
-:   Only tasks of this command (system, environment, packages, repos, files, backups, containers, configs, scripts, history, ai)
+:   Only tasks of this command (system, environment, packages, repos, files, backups, containers, configs, scripts, history, ai, manual)
 
 **\-f**, **\-\-find**=_TEXT_
 :   Only tasks whose title, key or note contains this text
@@ -2288,7 +2291,7 @@ _TITLE_
 :   The task's title
 
 **\-C**, **\-\-cmd**=_COMMAND_
-:   File the task under this command (system, environment, packages, repos, files, backups, containers, configs, scripts, history, ai; default: manual)
+:   File the task under this command (system, environment, packages, repos, files, backups, containers, configs, scripts, history, ai, manual; default: manual)
 
 **\-H**, **\-\-hint**=_TEXT_
 :   How to do it

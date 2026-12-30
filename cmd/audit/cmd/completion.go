@@ -21,7 +21,9 @@ func newCompletionCmd(root *cobra.Command) *cobra.Command {
 same spec as the help: commands and switches in groups of their own, each
 with its description, and the values switches and arguments take, each with
 its summary. The bash, fish and powershell scripts ask audit itself at Tab
-time (cobra's __complete), which offers the same values.`,
+time (cobra's __complete), which offers the same values. Task IDs, packages,
+repos, scripts, runs, tags and backups come from the saved results in every
+shell; looking them up only reads.`,
 		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 		ValidArgs: shells,
 		RunE: func(c *cobra.Command, args []string) error {
@@ -71,11 +73,12 @@ func positionals(c *cobra.Command) []positional {
 }
 
 // fileArgs are the placeholders that complete file names.
-var fileArgs = map[string]bool{"FILE": true, "PATH": true, "BACKUP": true}
+var fileArgs = map[string]bool{"FILE": true, "PATH": true}
 
 // registerCompletions gives cobra's __complete (bash, fish, powershell)
-// the values of the spec: those of switches and of arguments.
-func registerCompletions(root *cobra.Command) {
+// the values of the spec, those of switches and of arguments, and the
+// operands read from the database. The zsh script asks for the latter too.
+func registerCompletions(a *app, root *cobra.Command) {
 	walkCommands(root, func(c *cobra.Command) {
 		var flags []*pflag.Flag
 		if c.HasParent() {
@@ -84,6 +87,12 @@ func registerCompletions(root *cobra.Command) {
 			c.Flags().VisitAll(func(f *pflag.Flag) { flags = append(flags, f) })
 		}
 		for _, f := range flags {
+			if ops := flagOperands[c.CommandPath()+" --"+f.Name]; ops != nil {
+				_ = c.RegisterFlagCompletionFunc(f.Name, func(_ *cobra.Command, _ []string, word string) ([]cobra.Completion, cobra.ShellCompDirective) {
+					return ops.complete(a.flags.config, operandQuery{path: c.CommandPath(), word: word}), operandDirective
+				})
+				continue
+			}
 			vs := flagValueSet(c, f.Name)
 			if vs == nil {
 				continue
@@ -96,7 +105,7 @@ func registerCompletions(root *cobra.Command) {
 		if len(pos) == 0 || c.ValidArgsFunction != nil || len(c.ValidArgs) > 0 {
 			return
 		}
-		c.ValidArgsFunction = func(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		c.ValidArgsFunction = func(c *cobra.Command, args []string, word string) ([]cobra.Completion, cobra.ShellCompDirective) {
 			var p *positional
 			for i := range pos {
 				if i == len(args) || (pos[i].Repeat && i <= len(args)) {
@@ -107,6 +116,12 @@ func registerCompletions(root *cobra.Command) {
 			switch {
 			case p == nil:
 				return nil, cobra.ShellCompDirectiveNoFileComp
+			case argOperands[c.CommandPath()+" "+p.Placeholder] != nil:
+				q := operandQuery{path: c.CommandPath(), args: args, word: word}
+				if f := c.Flags().Lookup("delete"); f != nil {
+					q.del = f.Value.String() == "true"
+				}
+				return argOperands[c.CommandPath()+" "+p.Placeholder].complete(a.flags.config, q), operandDirective
 			case argValueSet(c, p.Placeholder) != nil:
 				return valueCompletions(root, argValueSet(c, p.Placeholder)), cobra.ShellCompDirectiveNoFileComp
 			case fileArgs[p.Placeholder]:
@@ -116,6 +131,9 @@ func registerCompletions(root *cobra.Command) {
 		}
 	})
 }
+
+// operandDirective keeps the lookups' own order: newest or most urgent first.
+const operandDirective = cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveKeepOrder
 
 func valueCompletions(root *cobra.Command, vs *valueSet) []cobra.Completion {
 	out := make([]cobra.Completion, len(vs.Values))
@@ -179,7 +197,10 @@ func zshFlagSpecs(c *cobra.Command) []string {
 				short += "+"
 			}
 			msg, action := strings.ToLower(flagPlaceholder(c, f)), " "
+			ops := flagOperands[c.CommandPath()+" --"+f.Name]
 			switch vs := flagValueSet(c, f.Name); {
+			case ops != nil:
+				action = "_sequence " + zshOperandsCall(ops, c) + " --" + f.Name
 			case vs != nil && repeat:
 				msg, action = vs.Name, "_sequence _audit_values_"+vs.Name
 			case vs != nil:
@@ -223,7 +244,12 @@ func zshArgSpecs(c *cobra.Command) []string {
 			msg = strings.ToLower(p.Placeholder)
 		}
 		action := " "
+		ops := argOperands[c.CommandPath()+" "+p.Placeholder]
 		switch vs := argValueSet(c, p.Placeholder); {
+		case ops != nil:
+			// the space keeps _arguments from putting compadd options
+			// between the function and its arguments
+			action = " " + zshOperandsCall(ops, c)
 		case vs != nil:
 			action = "_audit_values_" + vs.Name
 		case fileArgs[p.Placeholder]:
@@ -245,6 +271,44 @@ func zshArgSpecs(c *cobra.Command) []string {
 	return out
 }
 
+// zshOperandsCall is the action that completes c's operands of kind ops. The
+// command is COMMAND/SUB: _arguments evaluates actions, so a space would
+// need quoting that survives it.
+func zshOperandsCall(ops *operandSet, c *cobra.Command) string {
+	path := strings.TrimPrefix(c.CommandPath(), "audit ")
+	return "_audit_operands " + ops.Name + " " + strings.ReplaceAll(path, " ", "/")
+}
+
+// zshOperandsFunc asks audit at Tab time for operands from its database,
+// through the __complete that bash and fish use.
+const zshOperandsFunc = `# _audit_operands GROUP COMMAND/SUB [--SWITCH]: what audit's saved results offer there.
+_audit_operands() {
+  local group=$1 line value desc
+  local -a cmd=(${(s:/:)2}) typed items
+  if [[ $3 == --* ]]; then
+    typed=($3)
+    shift 3
+  else
+    (( CURRENT > 2 )) && typed=("${(@Q)words[2,CURRENT-1]}")
+    shift 2
+  fi
+  # Only a typed manager: changes the list; the rest zsh matches itself.
+  local word=
+  [[ $PREFIX == *:* ]] && word=${(Q)PREFIX}
+  for line in "${(@f)$(command audit __complete "${cmd[@]}" "${typed[@]}" "$word" 2>/dev/null)}"; do
+    [[ $line == *$'\t'* ]] || continue
+    value=${line%%$'\t'*} desc=${line#*$'\t'}
+    items+=("${${value//\\/\\\\}//:/\\:}:$desc")
+  done
+  if (( ! $#items )); then
+    _message "no saved ${group//-/ }"
+    return 1
+  fi
+  _describe -V -t $group ${group//-/ } items "$@"
+}
+
+`
+
 // zshCompletion is the zsh completion script, written from the spec.
 func zshCompletion(root *cobra.Command) string {
 	var b strings.Builder
@@ -262,6 +326,8 @@ func zshCompletion(root *cobra.Command) string {
 		}
 		w("  )\n  _describe -t %s %s values \"$@\"\n}\n\n", vs.Name, zshQuote(vs.Name))
 	}
+
+	b.WriteString(zshOperandsFunc)
 
 	walkCommands(root, func(c *cobra.Command) {
 		if c.Name() == "help" {

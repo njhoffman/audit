@@ -30,10 +30,22 @@ func backupGlob(path string) string {
 	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".audit-backup-*")
 }
 
-// ListBackups finds the backups of every configured history, newest first
+// ListBackups is FindBackups with each backup's records counted, which
+// reads and parses every file.
+func ListBackups(o Options) ([]Backup, error) {
+	bs, err := FindBackups(o)
+	for i, b := range bs {
+		if body, err := readBackup(b.Path, o.MaxBytes); err == nil {
+			bs[i].Records = len(parse(string(body), o.format(b.Of, body)))
+		}
+	}
+	return bs, err
+}
+
+// FindBackups finds the backups of every configured history, newest first
 // within each history, in o.Files order. Files that are not regular or not
 // the user's are skipped, since audit did not write them.
-func ListBackups(o Options) ([]Backup, error) {
+func FindBackups(o Options) ([]Backup, error) {
 	var out []Backup
 	seen := map[string]bool{}
 	for _, path := range o.Files {
@@ -51,11 +63,7 @@ func ListBackups(o Options) ([]Backup, error) {
 			if err != nil || !ownRegular(info) {
 				continue
 			}
-			b := Backup{Path: m, Of: path, Size: info.Size(), CreatedAt: info.ModTime()}
-			if body, err := readBackup(m, o.MaxBytes); err == nil {
-				b.Records = len(parse(string(body), o.format(path, body)))
-			}
-			bs = append(bs, b)
+			bs = append(bs, Backup{Path: m, Of: path, Size: info.Size(), CreatedAt: info.ModTime()})
 		}
 		sort.SliceStable(bs, func(i, j int) bool { return bs[i].CreatedAt.After(bs[j].CreatedAt) })
 		out = append(out, bs...)

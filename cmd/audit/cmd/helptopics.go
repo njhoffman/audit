@@ -62,6 +62,9 @@ var valueSets = []*valueSet{
 	{Name: "command", Placeholder: "COMMAND", Summary: "The scanning commands, whose results are saved",
 		Description: "The commands that scan and save their results; each has a help page of its own (audit help system).",
 		Values:      core.Commands},
+	{Name: "task-command", Placeholder: "COMMAND", Summary: "What a task belongs to: a scanning command, or manual",
+		Description: "Tasks of a scan belong to its command. Tasks added by hand with audit todo add belong to manual, unless --cmd files them under a command.",
+		Values:      append(slices.Clone(core.Commands), "manual")},
 	{Name: "part", Placeholder: "PART", Summary: "The parts of audit system that --only scans",
 		Description: "audit system scans these parts; --only scans some of them and keeps the saved results of the others.",
 		Values:      system.Kinds},
@@ -108,8 +111,8 @@ var flagValueSets = map[string]string{
 	"audit --only":               "command",
 	"audit system --only":        "part",
 	"audit history prune --only": "prune",
-	"audit todo --cmd":           "command",
-	"audit todo add --cmd":       "command",
+	"audit todo --cmd":           "task-command",
+	"audit todo add --cmd":       "task-command",
 	"audit repos --owner":        "owner",
 }
 
@@ -390,6 +393,10 @@ var topics = map[string]topic{
 		Description: "--gap all: every gap. files clean --categories all: every category, emptying the trash included. history prune --only all: duplicates, multiline entries and pattern matches.",
 		Examples: []helpExample{{"audit files clean -C all -N", "The plan for every cleanup category"},
 			{"audit history prune -O all -N", "Preview removing everything prune can"}}},
+	// task-command
+	"manual": {Summary: "The tasks added by hand with audit todo add",
+		Description: "The command of a task that belongs to no scan. Only these tasks can be deleted, with audit todo rm; no rescan closes them.",
+		Examples:    []helpExample{{"audit todo -C manual", "The open tasks added by hand"}}},
 	// category
 	"cache": {Summary: "Tool and system caches, through their own cleaners",
 		Description: "uv cache clean, go clean -cache, pnpm store prune, apt-get clean, journalctl --vacuum-size and others; caches known to be rebuilt are deleted.",

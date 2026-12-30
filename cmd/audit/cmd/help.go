@@ -112,7 +112,7 @@ func installHelp(a *app, root *cobra.Command) {
 	root.AddCommand(help)
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.AddCommand(newCompletionCmd(root), newManpageCmd(root))
-	registerCompletions(root)
+	registerCompletions(a, root)
 }
 
 func unknownCommand(c *cobra.Command, word string) error {

@@ -13,9 +13,11 @@ suggestions describe proposed behavior rather than existing guarantees.
 
 Reviewed: 2026-12-29
 
-## Completion follow-ups
+## Completed
 
-- [ ] **Complete operands from audit's own data.** (p3) [feature] (added 2026-12-12)
+### Completion follow-ups (completed 2026-12-29)
+
+- [x] **Complete operands from audit's own data.** (p3) [feature] (added 2026-12-12) (done 2026-12-29 22:16)
   The zsh completion offers the literal values of the help spec, but operands that come from the
   database get only a message: task IDs (`todo show|set|note|rm|explain|fix ID`), package names
   (`packages info|tag|update|registry`), repos (`repos info|tag|sync`), scripts (`scripts info|describe`),
@@ -24,16 +26,14 @@ Reviewed: 2026-12-29
   sqlite3 command at Tab time as musicman does), a summary per item and something to preview;
   `todo --cmd` could also offer `manual`.
 
-## Tests, docs and CI
+### Tests, docs and CI (completed 2026-12-29)
 
-- [ ] **Speed up the real-shell capture tests.** (p3) [perf] (added 2026-12-29)
+- [x] **Speed up the real-shell capture tests.** (p3) [perf] (added 2026-12-29) (done 2026-12-29 22:16)
   `internal/environment` takes 14 to 20 s, nearly all in four tests run one after another
   (`TestCaptureRealBash`, `TestCaptureDurationExcludesBackgroundJobs`, `TestCaptureStatsRealShells`,
   `TestCaptureFilesArePrivate`). `t.Parallel()` where the test does not measure time would cut it.
-- [ ] **List `internal/gitfix` and `internal/schedule` in CLAUDE.md.** (p3) [docs] (added 2026-12-29)
+- [x] **List `internal/gitfix` and `internal/schedule` in CLAUDE.md.** (p3) [docs] (added 2026-12-29) (done 2026-12-29 22:16)
   The architecture section names every other package under `internal/`.
-
-## Completed
 
 ### Packages (completed 2026-12-29)
 

@@ -167,7 +167,7 @@ apt, snap and flatpak are optional in every package scan. `packages.system_manag
 
 ## Help
 
-`audit --help`, `audit COMMAND --help` (or `-h`, or `audit help COMMAND`) and `audit help TOPIC` print one layout: a line with the command and its summary, then Usage, Description, Commands, Arguments, Switches, Examples and See also. A topic is a value a switch or an argument takes (`audit help warning`, `audit help uv`) or a kind of value (`audit help severity`). The zsh completion (`audit completion zsh`, or `bash`, `fish`, `powershell`), the man page (`audit manpage`) and the block below are written from the same spec. `just install` installs the man page and the bash completion too.
+`audit --help`, `audit COMMAND --help` (or `-h`, or `audit help COMMAND`) and `audit help TOPIC` print one layout: a line with the command and its summary, then Usage, Description, Commands, Arguments, Switches, Examples and See also. A topic is a value a switch or an argument takes (`audit help warning`, `audit help uv`) or a kind of value (`audit help severity`). The zsh completion (`audit completion zsh`, or `bash`, `fish`, `powershell`), the man page (`audit manpage`) and the block below are written from the same spec. `just install` installs the man page and the bash completion too. In zsh, bash and fish, Tab also completes task IDs, packages, repos, scripts, runs, tags and history backups from the saved results, each with a summary.
 
 <!-- begin audit --help: generated from the help spec -->
 ```text

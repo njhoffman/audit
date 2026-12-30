@@ -199,6 +199,29 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
+// OpenReadOnly opens an existing database for reading: nothing is created or
+// migrated, so one of another schema version is an error.
+func OpenReadOnly(path string) (*Store, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(1000)&_pragma=query_only(1)")
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	db.SetMaxOpenConns(1)
+	var v string
+	if err := db.QueryRow(`SELECT value FROM meta WHERE key='schema_version'`).Scan(&v); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("read schema version of %s: %w", path, err)
+	}
+	if v != fmt.Sprint(schemaVersion) {
+		_ = db.Close()
+		return nil, fmt.Errorf("database schema version %s, want %d", v, schemaVersion)
+	}
+	return &Store{db: db}, nil
+}
+
 func checkVersion(db *sql.DB) error {
 	var v string
 	err := db.QueryRow(`SELECT value FROM meta WHERE key='schema_version'`).Scan(&v)
