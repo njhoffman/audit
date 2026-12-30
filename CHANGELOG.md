@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `audit packages` summary (`--summary`, the report, HTML and the dashboard) counts the packages behind their latest release in an `updates` group: total, major, minor and patch, plus `system` for apt, snap and flatpak updates and `new commits` for git installs, which have no level. It appears from the next packages scan on.
+
 ## [0.76.0] - 2026-12-12
 
 ### Added

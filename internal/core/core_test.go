@@ -20,6 +20,7 @@ import (
 	"github.com/njhoffman/audit/internal/packages"
 	"github.com/njhoffman/audit/internal/progress"
 	"github.com/njhoffman/audit/internal/registry"
+	"github.com/njhoffman/audit/internal/run"
 	"github.com/njhoffman/audit/internal/store"
 	"github.com/njhoffman/audit/internal/todo"
 )
@@ -519,6 +520,9 @@ func TestPackagesScanRegistryCache(t *testing.T) {
 	if got := stat(out, "checked"); got != "oldest 2 days ago | 1 never checked" {
 		t.Errorf("checked stat = %q", got)
 	}
+	if total, patch := stat(out, "total"), stat(out, "patch"); total != "1" || patch != "1" {
+		t.Errorf("updates: total %q, patch %q, want 1 and 1", total, patch)
+	}
 	if len(store.saved) != 0 {
 		t.Errorf("a plain scan saved %v", store.saved)
 	}
@@ -554,6 +558,57 @@ func TestPackagesScanRegistryCache(t *testing.T) {
 	want := []string{`no installed package matches "nope"`, "uv:mine was installed from path:/src/mine, not a registry"}
 	if !reflect.DeepEqual(out.Errors, want) {
 		t.Errorf("errors = %q", out.Errors)
+	}
+}
+
+func TestUpdateStats(t *testing.T) {
+	inv := func(manager string, ps ...packages.Package) packages.Inventory {
+		for i := range ps {
+			ps[i].Manager = manager
+		}
+		return packages.Inventory{Manager: manager, Available: true, Packages: ps}
+	}
+	render := func(sts []run.Stat) string {
+		var out []string
+		for _, s := range sts {
+			if s.Group != "updates" {
+				t.Errorf("%s is in group %q", s.Name, s.Group)
+			}
+			out = append(out, s.Name+" "+s.Value)
+		}
+		return strings.Join(out, ", ")
+	}
+	uv := inv("uv",
+		packages.Package{Name: "a", Version: "1.0.0", Source: "pypi"},
+		packages.Package{Name: "b", Version: "1.0.0", Source: "pypi"},
+		packages.Package{Name: "c", Version: "1.0.0", Source: "pypi"},
+		packages.Package{Name: "d", Version: "1.0.0", Source: "pypi"},
+		packages.Package{Name: "ahead", Version: "3.0.0", Source: "pypi"},
+		packages.Package{Name: "unchecked", Version: "1.0.0", Source: "pypi"})
+	apt := inv("apt", packages.Package{Name: "e", Version: "1:1.0"}, packages.Package{Name: "f", Version: "2.0"})
+	git := inv("cargo", packages.Package{Name: "g", Version: "0.1.0", Revision: "1111111", Source: "git:https://github.com/o/g"})
+	metas := map[string]packages.Meta{
+		"uv:a": {Latest: "2.0.0"}, "uv:b": {Latest: "1.1.0"}, "uv:c": {Latest: "1.0.1"}, "uv:d": {Latest: "1.0.0"},
+		"uv:ahead": {Latest: "2.0.0"},
+		"apt:e":    {Latest: "2:9.0", Local: true}, "apt:f": {Latest: "2.0", Local: true},
+		"cargo:g": {Latest: "2222222"},
+	}
+	for _, c := range []struct {
+		name string
+		invs []packages.Inventory
+		want string
+	}{
+		{"by level", []packages.Inventory{uv}, "total 3, major 1, minor 1, patch 1"},
+		{"system updates have no level", []packages.Inventory{uv, apt}, "total 4, major 1, minor 1, patch 1, system 1"},
+		{"git installs", []packages.Inventory{git}, "total 1, major 0, minor 0, patch 0, new commits 1"},
+		{"up to date", []packages.Inventory{inv("uv", packages.Package{Name: "d", Version: "1.0.0", Source: "pypi"})},
+			"total 0, major 0, minor 0, patch 0"},
+		{"never checked", []packages.Inventory{inv("uv", packages.Package{Name: "unchecked", Version: "1.0.0", Source: "pypi"})}, ""},
+		{"nothing installed", nil, ""},
+	} {
+		if got := render(updateStats(c.invs, metas)); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

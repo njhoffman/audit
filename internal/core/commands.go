@@ -479,6 +479,7 @@ func (s *PackagesScanner) Scan(ctx context.Context, rep progress.Reporter) (*Out
 		return nil, err
 	}
 	stats := append([]run.Stat{{Name: "environment", Value: source}}, packageStats(invs, skipped)...)
+	stats = append(stats, updateStats(invs, state.Meta)...)
 	stats = append(stats, regStats...)
 	var gaps []Gap
 	for _, inv := range invs {
@@ -694,4 +695,50 @@ func packageStats(invs []packages.Inventory, skipped []string) []run.Stat {
 		out = append(out, run.Stat{Group: "managers", Name: m, Value: "not scanned"})
 	}
 	return append([]run.Stat{{Name: "packages", Value: fmt.Sprint(total)}}, out...)
+}
+
+// updateStats counts the packages behind their latest release: all of them,
+// then by level. Updates without a level are split into the system managers'
+// and git installs with new commits, each shown only when there are some. It
+// is empty when no package could be compared, so an inventory that was never
+// checked does not read as up to date.
+func updateStats(invs []packages.Inventory, metas map[string]packages.Meta) []run.Stat {
+	levels := map[packages.Gap]int{}
+	total, system, commits, compared := 0, 0, 0, false
+	for _, a := range packages.Annotate(invs, metas, nil, "") {
+		for _, it := range a.Items {
+			compared = compared || it.Gap != packages.GapUnknown
+			if !it.Gap.Behind() {
+				continue
+			}
+			total++
+			switch {
+			case it.Gap != packages.GapUpdate:
+				levels[it.Gap]++
+			case packages.IsSystem(it.Manager):
+				system++
+			default:
+				commits++
+			}
+		}
+	}
+	if !compared {
+		return nil
+	}
+	count := func(name string, n int) run.Stat {
+		return run.Stat{Group: "updates", Name: name, Value: fmt.Sprint(n)}
+	}
+	out := []run.Stat{
+		count("total", total),
+		count("major", levels[packages.GapMajor]),
+		count("minor", levels[packages.GapMinor]),
+		count("patch", levels[packages.GapPatch]),
+	}
+	if system > 0 {
+		out = append(out, count("system", system))
+	}
+	if commits > 0 {
+		out = append(out, count("new commits", commits))
+	}
+	return out
 }

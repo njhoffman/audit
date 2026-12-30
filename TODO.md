@@ -11,7 +11,7 @@ Refreshed 2026-12-10 against 0.74.0. Checked items may be
 implemented but not released yet. Issues below are based on source review;
 suggestions describe proposed behavior rather than existing guarantees.
 
-Reviewed: 2026-12-10
+Reviewed: 2026-12-29
 
 ## Completion follow-ups
 
@@ -23,6 +23,23 @@ Reviewed: 2026-12-10
   (`history backups restore`). Each needs a fast read-only lookup (cobra's `__complete`, or the
   sqlite3 command at Tab time as musicman does), a summary per item and something to preview;
   `todo --cmd` could also offer `manual`.
+
+## Packages
+
+- [~] **Shorten the update hints of `packages outdated`.** (p2) [feature] (added 2026-12-29)
+  `cmd/audit/cmd/outdated.go` prints every displayed package by name in both the "Preview updates"
+  and the "Update" line; with 293 outdated packages that is two lines of several thousand characters
+  that bury the coverage line. Suggested: name packages only when `-f` narrowed the list and there are
+  few of them, else print `audit packages update [--manager ...]`.
+
+## Tests, docs and CI
+
+- [ ] **Speed up the real-shell capture tests.** (p3) [perf] (added 2026-12-29)
+  `internal/environment` takes 14 to 20 s, nearly all in four tests run one after another
+  (`TestCaptureRealBash`, `TestCaptureDurationExcludesBackgroundJobs`, `TestCaptureStatsRealShells`,
+  `TestCaptureFilesArePrivate`). `t.Parallel()` where the test does not measure time would cut it.
+- [ ] **List `internal/gitfix` and `internal/schedule` in CLAUDE.md.** (p3) [docs] (added 2026-12-29)
+  The architecture section names every other package under `internal/`.
 
 ## Completed
 
